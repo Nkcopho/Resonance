@@ -5,6 +5,7 @@
 // returns null and the tool boots normally.
 // ---------------------------------------------------------------------------
 import { decodeState, encodeState } from '../../../shared/codec';
+import type { Affector } from './affectors';
 
 export interface ShareState {
   mode: string;
@@ -24,6 +25,8 @@ export interface ShareState {
   clps?: number;
   /** canvas frame (aspect ratio) id */
   frm?: string;
+  /** placed affectors (normalised positions) */
+  aff?: Affector[];
 }
 
 export function encodeShare(st: ShareState): string {

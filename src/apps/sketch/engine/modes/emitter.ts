@@ -16,6 +16,7 @@
 import type { Env, ModeDef } from '../types';
 import { applyMouseForce } from './shared';
 import { vec } from '../vector';
+import { stamp } from '../affectors';
 
 const TAU = Math.PI * 2;
 const CAP = 2600;
@@ -28,6 +29,8 @@ interface Particle {
   age: number;
   life: number;
   acc: boolean;
+  /** stable 0..1 per particle (dithers affector tint and shape) */
+  r: number;
 }
 
 interface Emitter {
@@ -105,6 +108,7 @@ function spawnOne(env: Env, vBase: number): Particle | null {
     age: 0,
     life: (p.life as number) * (0.65 + s.random(0.7)),
     acc: s.random() < (p.accentShare as number),
+    r: s.random(),
   };
 }
 
@@ -113,6 +117,7 @@ export const emitter: ModeDef = {
   name: 'Emitter',
   blurb: 'Fountain, smoke and swarm particle engines rendered as permanent pen stipple — density is the tone.',
   interaction: 'mouse',
+  affectors: true,
   schema: [
     { key: 'style', label: 'Style', type: 'slider', min: 0, max: 2, step: 1, default: 0, randMin: 0, randMax: 2, hint: '0 fountain · 1 smoke · 2 swarm' },
     { key: 'rate', label: 'Emit rate', type: 'slider', min: 40, max: 900, step: 10, default: 320, randMin: 120, randMax: 700, hint: 'particles per second' },
@@ -177,6 +182,7 @@ export const emitter: ModeDef = {
       }
     }
 
+    const field = env.field;
     s.noStroke();
     s.strokeCap('round');
 
@@ -204,8 +210,21 @@ export const emitter: ModeDef = {
 
       ({ vx: q.vx, vy: q.vy } = applyMouseForce(q.vx, q.vy, q.x, q.y, mouse, mouseMode, mouseStrength, mouseRadius));
 
-      q.x += q.vx * dt;
-      q.y += q.vy * dt;
+      let mul = 1, size = 1, acc = q.acc;
+      let fx: ReturnType<typeof field.apply> | null = null;
+      if (field.active) {
+        // forces here are impulses on a persistent velocity: scale by dt
+        const ox = q.vx, oy = q.vy;
+        fx = field.apply(q.x, q.y, q.vx, q.vy, q.r);
+        q.vx = ox + (fx.vx - ox) * dt * 6;
+        q.vy = oy + (fx.vy - oy) * dt * 6;
+        mul = fx.speed; size = fx.size;
+        if (fx.tint > 0 && ((q.r * 7.31) % 1) < fx.tint) acc = true;
+      }
+      const form = fx ? fx.form : null;
+
+      q.x += q.vx * dt * mul;
+      q.y += q.vy * dt * mul;
 
       // death: out of life, or fountains falling off the page
       const dead =
@@ -216,11 +235,16 @@ export const emitter: ModeDef = {
       if (!dead) {
         // stipple deposit: dot shrinks over the life -> density shading
         const f = q.age / q.life;
-        const d = Math.max(0.5, dotBase * (minDim / 900) * (1.7 - 1.35 * f));
-        const col = q.acc ? palette.accent : palette.ink;
-        s.fill(col);
-        s.circle(q.x, q.y, d);
-        vec.circle(q.x, q.y, d / 2, q.acc ? 1 : 0, true);
+        const d = Math.max(0.5, dotBase * (minDim / 900) * (1.7 - 1.35 * f) * size);
+        const col = acc ? palette.accent : palette.ink;
+        if (form) {
+          stamp(s, q.x, q.y, d * 1.4, form, Math.atan2(q.vy, q.vx), col, acc ? 1 : 0);
+          s.noStroke();
+        } else {
+          s.fill(col);
+          s.circle(q.x, q.y, d);
+          vec.circle(q.x, q.y, d / 2, acc ? 1 : 0, true);
+        }
         particles[wi++] = q;
       }
     }

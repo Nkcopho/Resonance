@@ -89,3 +89,5 @@ export const IconFractalBloom = (p: P) => (
 );
 export const IconCollapse = (p: P) => <I {...p}><path d="M10 4L6 8l4 4M3 2.5v11" /></I>;
 export const IconExpand = (p: P) => <I {...p}><path d="M6 4l4 4-4 4M13 2.5v11" /></I>;
+export const IconAffector = (p: P) => <I {...p}><circle cx="8" cy="8" r="2" /><path d="M8 2.5a5.5 5.5 0 0 1 5.5 5.5M13.5 8l-1.5-1.3M13.5 8l1-1.6M8 13.5A5.5 5.5 0 0 1 2.5 8M2.5 8l1.5 1.3M2.5 8l-1 1.6" /></I>;
+export const IconTrash = (p: P) => <I {...p}><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" /></I>;

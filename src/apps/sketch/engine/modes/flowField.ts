@@ -12,6 +12,7 @@
 import type { Env, ModeDef } from '../types';
 import { applyMouseForce } from './shared';
 import { vec } from '../vector';
+import { stamp, type AffForm } from '../affectors';
 
 interface Particle {
   x: number;
@@ -40,6 +41,7 @@ export const flowField: ModeDef = {
   name: 'Flow Field',
   blurb: 'Particles drift along a Perlin-noise current, painting fading trails.',
   interaction: 'mouse',
+  affectors: true,
   schema: [
     { key: 'particles', label: 'Particles', type: 'slider', min: 200, max: 4000, step: 100, default: 1200 },
     { key: 'noiseScale', label: 'Noise scale', type: 'slider', min: 0.0008, max: 0.008, step: 0.0002, default: 0.0028 },
@@ -70,7 +72,9 @@ export const flowField: ModeDef = {
     const shape = env.shape;
     const band = env.minDim * 0.16;
 
-    s.strokeWeight(p.strokeWeight as number);
+    const sw = p.strokeWeight as number;
+    const field = env.field;
+    s.strokeWeight(sw);
     s.noFill();
 
     for (const q of pts) {
@@ -100,12 +104,38 @@ export const flowField: ModeDef = {
 
       ({ vx, vy } = applyMouseForce(vx, vy, q.x, q.y, mouse, mouseMode, mouseStrength, mouseRadius));
 
-      const nx = q.x + vx * dt;
-      const ny = q.y + vy * dt;
+      let mul = 1, size = 1, acc = q.r < accentShare, form: AffForm | null = null;
+      if (field.active) {
+        const fx = field.apply(q.x, q.y, vx, vy, q.r);
+        vx = fx.vx; vy = fx.vy; mul = fx.speed; size = fx.size; form = fx.form;
+        if (fx.tint > 0 && ((q.r * 7.31) % 1) < fx.tint) acc = true;
+        // attract and swirl can trap particles for good: deep inside an
+        // affector a few respawn each frame so the rest of the canvas lives on
+        if (fx.w > 0.6 && s.random() < 0.004) {
+          const np = spawnOne(env);
+          q.x = np.x; q.y = np.y;
+          continue;
+        }
+      }
 
-      s.stroke(q.r < accentShare ? palette.accent : palette.ink);
-      s.line(q.x, q.y, nx, ny);
-      vec.seg(q.x, q.y, nx, ny, q.r < accentShare ? 1 : 0);
+      const nx = q.x + vx * dt * mul;
+      const ny = q.y + vy * dt * mul;
+      const col = acc ? palette.accent : palette.ink;
+
+      if (form) {
+        // stamp every few frames so marks stay distinct instead of smearing
+        if ((env.frame + ((q.r * 997) | 0)) % 6 === 0) {
+          stamp(s, nx, ny, sw * size * 3.2, form, Math.atan2(vy, vx), col, acc ? 1 : 0);
+          s.noFill();
+          s.strokeWeight(sw);
+        }
+      } else {
+        s.stroke(col);
+        if (size !== 1) s.strokeWeight(sw * size);
+        s.line(q.x, q.y, nx, ny);
+        if (size !== 1) s.strokeWeight(sw);
+        vec.seg(q.x, q.y, nx, ny, acc ? 1 : 0);
+      }
 
       q.x = nx;
       q.y = ny;

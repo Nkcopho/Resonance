@@ -17,6 +17,11 @@ import { decodeShare, encodeShare } from './engine/share';
 import { BUILTIN_SHAPES, buildBuiltinShape, shapeFromSvgString, shapeFromText, type NormalizedShape } from './engine/shapeTarget';
 import type { MouseMode, Params } from './engine/types';
 import { GROUPS, KEY_FOR_MODE, MODE_KEYS, FRAMES } from './catalog';
+import { AffectorOverlay } from './AffectorOverlay';
+import {
+  AFF_FORMS, AFF_KINDS, AFF_SHAPES, kindLabel, newAffector, packAffectors, sanitizeAffector,
+  type Affector, type AffForm, type AffKind, type AffShape,
+} from './engine/affectors';
 import { ExportModal, type ExportKind, type ExportStart } from './ExportModal';
 import { SuiteHeader } from '../../suite/SuiteHeader';
 import { useToolCommands } from '../../suite/commands';
@@ -25,6 +30,7 @@ import { Button, Kbd, Panel, Segmented, Select, Slider, Switch } from '../../ui/
 import {
   IconCursor, IconDice, IconDownload, IconPalette, IconPanelLeft, IconPanelRight, IconPause, IconPlay,
   IconReset, IconSearch, IconShape, IconShare, IconStar, IconSliders, IconSpeed, IconStep, IconClose, IconImage,
+  IconAffector, IconTrash,
 } from '../../ui/icons';
 import { PALETTES } from '../../shared/palettes';
 import { useRoute, absoluteUrl, replaceQuery } from '../../shared/router';
@@ -44,7 +50,11 @@ interface Session {
   speed: number;
   params: Record<string, Params>;
   frame: string;
+  aff?: Affector[];
 }
+
+const cleanAffectors = (list: unknown): Affector[] =>
+  Array.isArray(list) ? list.slice(0, 24).map(sanitizeAffector).filter((a): a is Affector => !!a) : [];
 
 function initialState(sharePayload: string | null) {
   const shared = sharePayload ? decodeShare(sharePayload) : null;
@@ -66,6 +76,7 @@ function initialState(sharePayload: string | null) {
     speed: shared?.speed ?? saved?.speed ?? 1,
     params,
     frame: shared?.frm ?? saved?.frame ?? 'fit',
+    aff: cleanAffectors(shared ? shared.aff : saved?.aff),
   };
 }
 
@@ -95,6 +106,12 @@ export default function SketchApp() {
   const [leftOpen, setLeftOpen] = useState(() => load('sketch:left', window.innerWidth > 900));
   const [rightOpen, setRightOpen] = useState(() => load('sketch:right', window.innerWidth > 720));
   const [query, setQuery] = useState('');
+
+  // affectors: shapes placed on the canvas that change the particles
+  const [affectors, setAffectors] = useState<Affector[]>(init.aff);
+  const [selAff, setSelAff] = useState<string | null>(null);
+  const [showAff, setShowAff] = useState(() => load('sketch:showAff', true));
+  const [lastKind, setLastKind] = useState<AffKind>('swirl');
 
   // guide shape
   const [shapeKind, setShapeKind] = useState(() => (shared?.shp && shared.shp !== 'svg' ? shared.shp : 'none'));
@@ -145,6 +162,8 @@ export default function SketchApp() {
   useEffect(() => { const e = engineRef.current; if (e) (playing ? e.play() : e.pause()); }, [playing]);
   useEffect(() => { engineRef.current?.setShape(shapeTarget, showGuide); }, [shapeTarget, showGuide]);
   useEffect(() => { engineRef.current?.setClip(clipOn, clipInvert, clipSoft); }, [clipOn, clipInvert, clipSoft]);
+  useEffect(() => { engineRef.current?.setAffectors(affectors); }, [affectors]);
+  useEffect(() => save('sketch:showAff', showAff), [showAff]);
 
   useEffect(() => {
     if (shapeKind === 'none') { setShapeTarget(null); return; }
@@ -160,9 +179,9 @@ export default function SketchApp() {
 
   // remember the session so reopening Sketchbook picks up where you left off
   useEffect(() => {
-    const t = setTimeout(() => save<Session>('sketch:session', { mode: modeId, pal: paletteId, speed, params: allParams, frame }), 400);
+    const t = setTimeout(() => save<Session>('sketch:session', { mode: modeId, pal: paletteId, speed, params: allParams, frame, aff: affectors }), 400);
     return () => clearTimeout(t);
-  }, [modeId, paletteId, speed, allParams, frame]);
+  }, [modeId, paletteId, speed, allParams, frame, affectors]);
   useEffect(() => save('sketch:left', leftOpen), [leftOpen]);
   useEffect(() => save('sketch:right', rightOpen), [rightOpen]);
 
@@ -213,6 +232,41 @@ export default function SketchApp() {
 
   const step = () => engineRef.current?.stepOnce();
 
+  // ---- affectors --------------------------------------------------------------
+  const addAffector = (shape: AffShape, at?: { x: number; y: number }) => {
+    const n = affectors.length;
+    const a = newAffector({
+      shape,
+      kind: lastKind,
+      // new ones fan out around the middle so they don't stack exactly
+      x: at ? at.x : 0.5 + (n % 3 - 1) * 0.12,
+      y: at ? at.y : 0.5 + (Math.floor(n / 3) % 3 - 1) * 0.12,
+    });
+    setAffectors((l) => [...l, a]);
+    setSelAff(a.id);
+    setShowAff(true);
+    if (!mode.affectors) toast(`${mode.name} doesn't use affectors. Try Flow Field, Emitter, Flocking, Bubbles or Brownian Walk.`, 'info', 4500);
+  };
+  const updateAffector = (id: string, patch: Partial<Affector>) => {
+    if (patch.kind) setLastKind(patch.kind);
+    setAffectors((l) => l.map((a) => (a.id === id ? { ...a, ...patch } : a)));
+  };
+  const removeAffector = (id: string) => {
+    setAffectors((l) => l.filter((a) => a.id !== id));
+    setSelAff((s) => (s === id ? null : s));
+  };
+  const clearAffectors = () => {
+    setAffectors([]);
+    setSelAff(null);
+  };
+  const selected = affectors.find((a) => a.id === selAff) ?? null;
+
+  const onHostDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (capturing) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    addAffector('circle', { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height });
+  };
+
   const cycleMode = (dir: 1 | -1) => {
     const order = GROUPS.flatMap((g) => g.modes);
     const i = order.indexOf(modeIdRef.current);
@@ -242,6 +296,7 @@ export default function SketchApp() {
       clpi: clipOn && clipInvert ? true : undefined,
       clps: clipOn && clipSoft > 0 ? clipSoft : undefined,
       frm: frame !== 'fit' ? frame : undefined,
+      aff: affectors.length ? packAffectors(affectors) : undefined,
     });
   };
 
@@ -267,8 +322,8 @@ export default function SketchApp() {
   };
 
   // the command list is built once; route its actions through the latest closures
-  const live = useRef({ shareLink, saveStillNow, saveToGalleryNow });
-  live.current = { shareLink, saveStillNow, saveToGalleryNow };
+  const live = useRef({ shareLink, saveStillNow, saveToGalleryNow, addAffector, clearAffectors });
+  live.current = { shareLink, saveStillNow, saveToGalleryNow, addAffector, clearAffectors };
 
   const svgBlocked = modeId === 'physarum' ? 'Physarum is a raster field, so it has no vector paths. Use PNG, video or GIF.' : null;
 
@@ -309,6 +364,11 @@ export default function SketchApp() {
     'mod+b': () => setLeftOpen((o) => !o),
     'mod+.': () => setRightOpen((o) => !o),
   };
+  if (selAff) {
+    keymap.delete = () => removeAffector(selAff);
+    keymap.backspace = () => removeAffector(selAff);
+    keymap.escape = () => setSelAff(null);
+  }
   for (const [k, m] of Object.entries(MODE_KEYS)) if (!(k in keymap)) keymap[k] = () => setModeId(m);
   useHotkeys(keymap, !capturing && exportOpen === null);
 
@@ -325,6 +385,9 @@ export default function SketchApp() {
     { id: 'sk:video', group: 'Export', label: 'Record video', keywords: 'webm', run: () => setExportOpen('video') },
     { id: 'sk:gif', group: 'Export', label: 'Export GIF loop', kbd: 'G', run: () => setExportOpen('gif') },
     { id: 'sk:seq', group: 'Export', label: 'Export PNG frame sequence', keywords: 'zip', run: () => setExportOpen('sequence') },
+    { id: 'sk:aff', group: 'Affectors', label: 'Add affector', keywords: 'influence field shape cursor effect', run: () => live.current.addAffector('circle') },
+    { id: 'sk:affshow', group: 'Affectors', label: 'Show or hide affector outlines', run: () => setShowAff((v) => !v) },
+    { id: 'sk:affclear', group: 'Affectors', label: 'Remove all affectors', run: () => live.current.clearAffectors() },
     { id: 'sk:left', group: 'View', label: 'Toggle generator panel', run: () => setLeftOpen((o) => !o) },
     { id: 'sk:right', group: 'View', label: 'Toggle inspector panel', run: () => setRightOpen((o) => !o) },
     ...FRAMES.map((f) => ({ id: `sk:frame:${f.id}`, group: 'Canvas', label: `Frame: ${f.label}`, keywords: 'aspect ratio size', run: () => setFrame(f.id) })),
@@ -422,7 +485,22 @@ export default function SketchApp() {
         <div className="sk-center">
         <div className="tool-toolbar" role="toolbar" aria-label="Playback">{transport}</div>
         <main className="sk-stage" ref={stageRef}>
-          <div className={`sk-host${alphaBg ? ' alpha' : ''}`} ref={hostRef} />
+          <div
+            className={`sk-host${alphaBg ? ' alpha' : ''}`}
+            ref={hostRef}
+            onDoubleClick={onHostDoubleClick}
+            onPointerDown={() => { if (selAff) setSelAff(null); }}
+          >
+            <AffectorOverlay
+              list={affectors}
+              selected={selAff}
+              w={canvasSize.w}
+              h={canvasSize.h}
+              visible={showAff && !capturing}
+              onSelect={setSelAff}
+              onChange={updateAffector}
+            />
+          </div>
           {capture ? (
             <div className="sk-capture" role="status">
               <div className="sk-capture-head">
@@ -476,6 +554,90 @@ export default function SketchApp() {
                 />
               ),
             )}
+          </Panel>
+
+          <Panel
+            title="Affectors"
+            icon={<IconAffector />}
+            defaultOpen={affectors.length > 0 || !!mode.affectors}
+            extra={affectors.length ? <Button size="sm" variant="text" onClick={clearAffectors} tip="Remove all affectors">Clear</Button> : undefined}
+          >
+            {!mode.affectors ? (
+              <p className="field-hint">{mode.name} doesn't use affectors. They work in Flow Field, Emitter, Flocking, Bubbles and Brownian Walk.</p>
+            ) : null}
+            <div className="aff-add" role="group" aria-label="Add an affector">
+              {AFF_SHAPES.map((sh) => (
+                <Button key={sh.value} size="sm" onClick={() => addAffector(sh.value)} disabled={capturing} tip={`Add a ${sh.label.toLowerCase()}`}>
+                  + {sh.label}
+                </Button>
+              ))}
+            </div>
+            {affectors.length ? (
+              <div className="aff-list">
+                {affectors.map((a) => (
+                  <div key={a.id} className={`aff-row${a.id === selAff ? ' on' : ''}`} onClick={() => setSelAff(a.id === selAff ? null : a.id)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') setSelAff(a.id); }}>
+                    <span className="aff-row-name">{kindLabel(a.kind)}</span>
+                    <span className="aff-row-shape">{AFF_SHAPES.find((x) => x.value === a.shape)?.label}</span>
+                    <Button size="sm" variant="text" iconOnly icon={<IconTrash />} tip="Remove (Delete)" onClick={(e) => { e.stopPropagation(); removeAffector(a.id); }} />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="field-hint">Place shapes that change the particles passing through them: pull, swirl, slow, grow, tint or reshape them. Double-click the canvas to drop one.</p>
+            )}
+            {selected ? (
+              <div className="aff-edit">
+                <Select
+                  label="Effect"
+                  value={selected.kind}
+                  onChange={(v) => updateAffector(selected.id, { kind: v })}
+                  options={AFF_KINDS.map((k) => ({ value: k.value, label: k.label }))}
+                />
+                <p className="field-hint" style={{ marginTop: -6 }}>{AFF_KINDS.find((k) => k.value === selected.kind)?.hint}</p>
+                {selected.kind === 'form' ? (
+                  <Select
+                    label="Draw particles as"
+                    value={selected.form ?? 'square'}
+                    onChange={(v: AffForm) => updateAffector(selected.id, { form: v })}
+                    options={AFF_FORMS.map((f) => ({ value: f.value, label: f.label }))}
+                  />
+                ) : null}
+                <div className="field">
+                  <div className="field-head"><span className="field-label">Shape</span></div>
+                  <Segmented
+                    size="sm"
+                    value={selected.shape}
+                    onChange={(v) => updateAffector(selected.id, { shape: v })}
+                    label="Affector shape"
+                    options={AFF_SHAPES.map((sh) => ({ value: sh.value, label: sh.label }))}
+                  />
+                </div>
+                <Slider label="Strength" value={selected.strength} min={0} max={2} step={0.05} onChange={(v) => updateAffector(selected.id, { strength: v })} />
+                <Slider
+                  label={selected.shape === 'line' ? 'Length' : selected.shape === 'box' ? 'Width' : 'Radius'}
+                  value={selected.size}
+                  min={0.02}
+                  max={0.8}
+                  step={0.005}
+                  onChange={(v) => updateAffector(selected.id, { size: v })}
+                />
+                {selected.shape !== 'circle' ? (
+                  <Slider
+                    label={selected.shape === 'box' ? 'Height' : 'Thickness'}
+                    value={selected.span}
+                    min={0.008}
+                    max={0.6}
+                    step={0.004}
+                    onChange={(v) => updateAffector(selected.id, { span: v })}
+                  />
+                ) : null}
+                <Slider label="Soft edge" value={selected.soft} min={0} max={1} step={0.05} onChange={(v) => updateAffector(selected.id, { soft: v })} hint="0 is a hard edge; 1 fades in from the middle" />
+                {selected.shape === 'box' || selected.shape === 'line' ? (
+                  <Slider label="Rotation" value={selected.rot} min={-180} max={180} step={1} onChange={(v) => updateAffector(selected.id, { rot: v })} format={(v) => `${Math.round(v)}°`} />
+                ) : null}
+              </div>
+            ) : null}
+            <Switch label="Show outlines" checked={showAff} onChange={setShowAff} hint="Drag to move, handles to resize. Outlines are never exported." />
           </Panel>
 
           <Panel title="Colour" icon={<IconPalette />}>

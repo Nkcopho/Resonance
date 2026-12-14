@@ -19,6 +19,7 @@ import { getPalette, withAlpha } from './palette';
 import { getMode, randomizeParams } from './modes';
 import { vec } from './vector';
 import { saveFile } from '../../../shared/files';
+import { AffectorField, type Affector } from './affectors';
 import { toCanvasShape, drawGuideOutline, traceToPath2D, type NormalizedShape, type ShapeTarget } from './shapeTarget';
 
 export interface CaptureView {
@@ -58,6 +59,8 @@ export interface EngineController {
   setClip(on: boolean, invert: boolean, soft: number): void;
   /** transparent-background mode (alpha PNG exports); live-repaints */
   setAlpha(on: boolean): void;
+  /** placed affectors (normalised); picked up on the next frame */
+  setAffectors(list: Affector[]): void;
   startCapture(kind: 'gif' | 'sequence' | 'svg' | 'video', opts: { fps: number; seconds: number; scale: number; bg?: boolean }): void;
   cancelCapture(): void;
   canvasEl(): HTMLCanvasElement | null;
@@ -93,6 +96,14 @@ export function createEngine(host: HTMLElement, callbacks: EngineCallbacks): Eng
   let clipSoft = 0; // feather radius as a fraction of minDim
   let clipMask: HTMLCanvasElement | null = null;
   let clipMaskKey = '';
+  let affectors: Affector[] = [];
+  const field = new AffectorField();
+
+  function compileField() {
+    if (!env || !s) return;
+    if (mode.affectors) field.compile(affectors, env.w, env.h, env.minDim, s, env.t);
+    else field.active = false;
+  }
 
   /**
    * (Re)build the device-resolution clip mask bitmap. Cached by a key of
@@ -229,6 +240,7 @@ export function createEngine(host: HTMLElement, callbacks: EngineCallbacks): Eng
     p5StyleResync(s);
     env.dt = dtSeconds;
     env.t += dtSeconds;
+    compileField();
     const style = mode.renderStyle(params);
     if (style === 'trail') {
       fade(env, (params.trailFade as number) ?? 8);
@@ -250,6 +262,7 @@ export function createEngine(host: HTMLElement, callbacks: EngineCallbacks): Eng
     s.randomSeed(seed);
     env.t = 0;
     env.params = params;
+    compileField();
     paintBg();
     mode.setup(env);
     if (mode.renderStyle(params) === 'redraw') mode.redraw(env);
@@ -279,6 +292,7 @@ export function createEngine(host: HTMLElement, callbacks: EngineCallbacks): Eng
         mouseRadius: CONFIG.mouse.radius,
         shape: null,
         alpha: alphaMode,
+        field,
       };
       applyShape();
       paintBg();
@@ -440,6 +454,11 @@ export function createEngine(host: HTMLElement, callbacks: EngineCallbacks): Eng
       if (!s || !env) return;
       applyClip();
       // a paused redraw-mode canvas should reflect the new clip immediately
+      if (!playing && mode.renderStyle(params) === 'redraw') dirty = true;
+    },
+    setAffectors(list) {
+      affectors = list;
+      compileField();
       if (!playing && mode.renderStyle(params) === 'redraw') dirty = true;
     },
     setAlpha(on) {

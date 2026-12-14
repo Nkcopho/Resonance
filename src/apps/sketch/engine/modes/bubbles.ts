@@ -15,6 +15,7 @@ import type p5 from 'p5';
 import type { Env, ModeDef } from '../types';
 import { applyMouseForce } from './shared';
 import { vec } from '../vector';
+import { stamp, type AffForm } from '../affectors';
 import { withAlpha } from '../palette';
 import { CONFIG } from '../config';
 
@@ -28,6 +29,10 @@ interface Bubble {
   r: number;
   m: number; // mass ∝ r^3
   flash: number; // seconds since last impact (drives the flash ring)
+  /** affector results from the last step, used when drawing */
+  sz?: number;
+  tint?: boolean;
+  form?: AffForm | null;
 }
 
 interface Scar { x: number; y: number }
@@ -111,6 +116,7 @@ export const bubbles: ModeDef = {
   name: 'Bouncy Bubbles',
   blurb: 'Ghost bubbles swap momentum (mass ∝ r³); every impact etches a permanent accent scar.',
   interaction: 'mouse',
+  affectors: true,
   schema: [
     { key: 'count', label: 'Bubbles', type: 'slider', min: 2, max: 28, step: 1, default: 12, randMin: 4, randMax: 20 },
     { key: 'rMin', label: 'Radius min', type: 'slider', min: 4, max: 30, step: 1, default: 9, randMin: 5, randMax: 16 },
@@ -157,10 +163,19 @@ export const bubbles: ModeDef = {
       b.flash += dt;
       b.vy += grav * dt;
       ({ vx: b.vx, vy: b.vy } = applyMouseForce(b.vx, b.vy, b.x, b.y, mouse, mouseMode, mouseStrength, mouseRadius));
+      let mul = 1;
+      b.sz = 1; b.tint = false; b.form = null;
+      if (env.field.active) {
+        const seed = (b.m * 0.0173) % 1;
+        const o = env.field.apply(b.x, b.y, b.vx, b.vy, seed);
+        b.vx += (o.vx - b.vx) * dt * 6;
+        b.vy += (o.vy - b.vy) * dt * 6;
+        mul = o.speed; b.sz = o.size; b.form = o.form; b.tint = o.tint > 0.35;
+      }
       b.vx *= frict;
       b.vy *= frict;
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
+      b.x += b.vx * dt * mul;
+      b.y += b.vy * dt * mul;
     }
 
     // ---- pairwise collisions: positional spring + impulse exchange ----
@@ -248,13 +263,18 @@ export const bubbles: ModeDef = {
     // ghost bodies: faint outline + center pin
     s.strokeCap('round');
     for (const b of bbs) {
+      const ink = b.tint ? palette.accent : palette.ink;
       s.noFill(); // never rely on loop-carried fill state (p5 2.x caches)
-      s.stroke(withAlpha(palette.ink, ghost));
-      s.strokeWeight(1.1);
+      s.stroke(withAlpha(ink, ghost));
+      s.strokeWeight(1.1 * (b.sz ?? 1));
       s.circle(b.x, b.y, b.r * 2);
-      s.noStroke();
-      s.fill(withAlpha(palette.ink, Math.min(0.9, ghost + 0.25)));
-      s.circle(b.x, b.y, 2.4);
+      if (b.form) {
+        stamp(s, b.x, b.y, 5 * (b.sz ?? 1), b.form, 0, withAlpha(ink, Math.min(0.9, ghost + 0.25)), b.tint ? 1 : 0);
+      } else {
+        s.noStroke();
+        s.fill(withAlpha(ink, Math.min(0.9, ghost + 0.25)));
+        s.circle(b.x, b.y, 2.4 * (b.sz ?? 1));
+      }
       // recent impacts flash a bright accent ring that decays
       const fl = Math.max(0, 1 - b.flash * 2.6);
       if (fl > 0.02) {
@@ -263,7 +283,7 @@ export const bubbles: ModeDef = {
         s.strokeWeight(1.4);
         s.circle(b.x, b.y, b.r * 2 + 5 * fl);
       }
-      vec.circle(b.x, b.y, b.r, 0, false);
+      vec.circle(b.x, b.y, b.r, b.tint ? 1 : 0, false);
     }
     // scars recorded for the vector export too (pg blits are raster-only)
     if (scarsOn) for (const sc of scars) vec.circle(sc.x, sc.y, 1.2, 1, true);

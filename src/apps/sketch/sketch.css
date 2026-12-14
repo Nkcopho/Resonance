@@ -175,3 +175,44 @@
   .export-grid { grid-template-columns: 1fr; }
   .export-formats { grid-template-columns: 1fr 1fr; }
 }
+
+/* ---- affectors ------------------------------------------------------------ */
+.aff-overlay { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: visible; }
+.aff-overlay .aff-hit,
+.aff-overlay .aff-hit-fill,
+.aff-overlay .aff-handle { pointer-events: all; cursor: move; }
+.aff-overlay .aff-hit { stroke: transparent; }
+.aff-overlay .aff-hitshape { fill: transparent; stroke: none; }
+.aff-overlay .aff-halo * { fill: none; stroke: rgba(0, 0, 0, 0.35); stroke-width: 3; }
+.aff-overlay .aff-line * { fill: none; stroke: rgba(255, 255, 255, 0.9); stroke-width: 1.2; stroke-dasharray: 5 4; }
+.aff-overlay .aff-spine { fill: none; stroke: rgba(255, 255, 255, 0.55); stroke-width: 1; stroke-dasharray: 2 3; }
+.aff-overlay .aff.on .aff-line * { stroke: var(--c-primary); stroke-width: 1.6; stroke-dasharray: none; }
+.aff-overlay .aff-label {
+  font: 500 11px/1 var(--font);
+  text-anchor: middle;
+  fill: rgba(20, 20, 20, 0.9);
+  paint-order: stroke;
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  user-select: none;
+}
+.aff-overlay .aff.on .aff-label { fill: #1677ff; }
+.aff-overlay .aff-handle { fill: #fff; stroke: var(--c-primary); stroke-width: 1.5; }
+.aff-overlay .aff-handle:hover { fill: var(--c-primary); }
+.aff-overlay .aff-handle.round { cursor: grab; }
+.aff-overlay .aff-stem { stroke: var(--c-primary); stroke-width: 1; }
+
+.aff-add { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+.aff-add .btn { padding: 0 4px; justify-content: center; }
+.aff-list { display: flex; flex-direction: column; gap: 2px; margin-bottom: 12px; }
+.aff-row {
+  display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 4px 0 10px;
+  border-radius: var(--radius-sm, 4px); cursor: pointer; color: var(--c-text); background: none; border: 0;
+  font: inherit; text-align: left; width: 100%;
+}
+.aff-row:hover { background: var(--c-fill-tertiary, rgba(0, 0, 0, 0.04)); }
+.aff-row.on { background: var(--c-primary-bg); color: var(--c-primary); }
+.aff-row .aff-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aff-row .aff-row-shape { color: var(--c-text-tertiary); font-size: var(--fs-sm); }
+.aff-edit { border-top: 1px solid var(--c-border-secondary); padding-top: 12px; margin-top: 4px; }

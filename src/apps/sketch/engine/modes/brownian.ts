@@ -12,6 +12,7 @@
 import type { Env, ModeDef } from '../types';
 import { applyMouseForce } from './shared';
 import { vec } from '../vector';
+import { stamp, type AffForm } from '../affectors';
 
 const TAU = Math.PI * 2;
 
@@ -62,6 +63,7 @@ export const brownian: ModeDef = {
   name: 'Brownian Walk',
   blurb: 'An unbiased random walk traced as a seismograph line — jitter, drift and rare accent kicks.',
   interaction: 'mouse',
+  affectors: true,
   schema: [
     { key: 'walkers', label: 'Pens', type: 'slider', min: 1, max: 6, step: 1, default: 1, randMin: 1, randMax: 3 },
     { key: 'tempo', label: 'Tempo', type: 'slider', min: 0.5, max: 6, step: 0.1, default: 2.4, randMin: 1, randMax: 4, hint: 'page distance per frame (px)' },
@@ -131,8 +133,21 @@ export const brownian: ModeDef = {
         pen.x, pen.y, mouse, mouseMode, mouseStrength, mouseRadius,
       );
 
-      s.stroke(spike ? palette.accent : palette.ink);
-      s.strokeWeight(p.strokeWeight as number * (spike ? 1.35 : 1));
+      // affectors: forces bend the walk, the rest restyle the line
+      let mul = 1, size = 1, acc = spike;
+      let form: AffForm | null = null;
+      if (env.field.active) {
+        const seed = Math.abs((pen.x * 0.0137 + pen.y * 0.0071 + env.frame * 0.618) % 1);
+        const o = env.field.apply(pen.x, pen.y, f.vx, f.vy, seed);
+        f.vx += (o.vx - f.vx) * 0.5;
+        f.vy += (o.vy - f.vy) * 0.5;
+        mul = o.speed; size = o.size; form = o.form;
+        if (o.tint > 0 && seed < o.tint) acc = true;
+      }
+
+      const col = acc ? palette.accent : palette.ink;
+      s.stroke(col);
+      s.strokeWeight(p.strokeWeight as number * (spike ? 1.35 : 1) * size);
 
       for (let k = 0; k < sub; k++) {
         // drift: aim slowly at a wandering noise direction
@@ -148,8 +163,8 @@ export const brownian: ModeDef = {
 
         const px = pen.x;
         const py = pen.y;
-        pen.x += Math.cos(pen.heading) * sLen + (f.vx * dt) / sub;
-        pen.y += Math.sin(pen.heading) * sLen + (f.vy * dt) / sub;
+        pen.x += (Math.cos(pen.heading) * sLen + (f.vx * dt) / sub) * mul;
+        pen.y += (Math.sin(pen.heading) * sLen + (f.vy * dt) / sub) * mul;
 
         // shape walls: reflect the heading off the guide outline
         if (confine && shape && !shape.inside(pen.x, pen.y)) {
@@ -171,7 +186,7 @@ export const brownian: ModeDef = {
             s.stroke(palette.accent);
             s.point(npt.px, npt.py);
             vec.circle(npt.px, npt.py, 1.2, 1, true);
-            s.stroke(spike ? palette.accent : palette.ink);
+            s.stroke(col);
           }
         } else {
           // open canvas: soft bounce at the edges
@@ -186,8 +201,17 @@ export const brownian: ModeDef = {
           }
         }
 
-        s.line(px, py, pen.x, pen.y);
-        vec.seg(px, py, pen.x, pen.y, spike ? 1 : 0);
+        if (form) {
+          if (k === sub - 1 && env.frame % 3 === 0) {
+            stamp(s, pen.x, pen.y, (p.strokeWeight as number) * size * 3.5, form, pen.heading, col, acc ? 1 : 0);
+            s.noFill();
+            s.stroke(col);
+            s.strokeWeight(p.strokeWeight as number * (spike ? 1.35 : 1) * size);
+          }
+        } else {
+          s.line(px, py, pen.x, pen.y);
+          vec.seg(px, py, pen.x, pen.y, acc ? 1 : 0);
+        }
       }
     }
   },
