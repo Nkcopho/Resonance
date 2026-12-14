@@ -1,0 +1,55 @@
+.home { height: 100%; display: flex; flex-direction: column; }
+.home-main { flex: 1; overflow: auto; padding: 40px 24px 64px; }
+.home-hero { max-width: 1120px; margin: 0 auto 32px; }
+.home-hero h1 { margin: 0 0 8px; font-size: 38px; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; }
+.home-hero p { margin: 0 0 8px; max-width: 640px; color: var(--c-text-secondary); font-size: 16px; line-height: 1.6; }
+.home-hint { display: flex; align-items: center; gap: 4px; font-size: 13px !important; }
+
+.tool-grid {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 20px;
+}
+.tool-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--c-border-secondary);
+  border-radius: var(--radius-lg);
+  background: var(--c-bg-container);
+  cursor: pointer;
+  transition: box-shadow var(--motion), border-color var(--motion), transform var(--motion);
+}
+.tool-card:hover,
+.tool-card:focus-visible { box-shadow: var(--shadow-2); border-color: transparent; transform: translateY(-2px); outline: none; }
+.tool-card.soon { cursor: default; }
+.tool-card.soon:hover { box-shadow: none; border-color: var(--c-border-secondary); transform: none; }
+.tool-art { position: relative; aspect-ratio: 16 / 9; background: var(--c-fill-tertiary); }
+.tool-art canvas { display: block; width: 100%; height: 100%; }
+.tool-card.soon .tool-art canvas { filter: saturate(0.4); opacity: 0.6; }
+.tool-soon {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--c-bg-spotlight);
+  color: #fff;
+  font-size: var(--fs-sm);
+}
+.tool-meta { padding: 16px 20px 20px; }
+.tool-title { display: flex; align-items: center; justify-content: space-between; }
+.tool-title h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.tool-go { color: var(--c-text-tertiary); transition: transform var(--motion), color var(--motion); }
+.tool-card:hover .tool-go { color: var(--c-primary); transform: translateX(3px); }
+.tool-tagline { margin: 2px 0 8px; color: var(--c-text); }
+.tool-desc { margin: 0 0 14px; color: var(--c-text-secondary); font-size: 13px; line-height: 1.6; }
+.tool-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+
+@media (max-width: 600px) {
+  .home-main { padding: 24px 16px 48px; }
+  .home-hero h1 { font-size: 30px; }
+  .tool-grid { grid-template-columns: 1fr; }
+}

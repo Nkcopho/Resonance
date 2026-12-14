@@ -1,0 +1,68 @@
+// ---------------------------------------------------------------------------
+// THE SUITE REGISTRY
+// One entry per tool. The home screen, the command palette and the router
+// all read this list. A tool is a lazily loaded React component, so the home
+// screen never pays for p5, WebGPU shaders or physics tables it isn't using.
+// Names are working names: change them here and the whole suite follows.
+// ---------------------------------------------------------------------------
+import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
+
+export type ToolStatus = 'ready' | 'soon';
+
+export interface ToolDef {
+  id: string;
+  name: string;
+  tagline: string;
+  description: string;
+  status: ToolStatus;
+  /** which build phase brings it into the suite */
+  phase: number;
+  tags: string[];
+  Component?: LazyExoticComponent<ComponentType>;
+}
+
+export const TOOLS: ToolDef[] = [
+  {
+    id: 'sketchbook',
+    name: 'Sketchbook',
+    tagline: '24 generative systems, one canvas',
+    description:
+      'Flow fields, flocking, slime mould, strange attractors, Penrose tilings and more. Guide any of them with a shape, then export PNG, SVG, GIF or video.',
+    status: 'ready',
+    phase: 1,
+    tags: ['2D', 'Plotter-ready SVG', 'Audio'],
+    Component: lazy(() => import('../apps/sketch/SketchApp')),
+  },
+  {
+    id: 'cymatica',
+    name: 'Cymatica',
+    tagline: 'Sound made visible as particle art',
+    description:
+      'Layered frequencies shape sand into Chladni figures across plates, spheres, cubes and 4D forms, rendered on the GPU.',
+    status: 'soon',
+    phase: 2,
+    tags: ['WebGPU', '3D and 4D', 'MIDI'],
+  },
+  {
+    id: 'nodal',
+    name: 'Nodal',
+    tagline: 'An accurate vibrating-plate lab',
+    description:
+      'Real materials, real resonances. Drive a plate or an acoustic box with tones and watch sand find the nodal lines.',
+    status: 'soon',
+    phase: 2,
+    tags: ['Physics', 'Acoustics'],
+  },
+  {
+    id: 'fractal-bloom',
+    name: 'Fractal Bloom',
+    tagline: 'Recursive 3D forms that grow with sound',
+    description:
+      'Layered recursion rules, camera paths and audio-reactive growth, with seamless loop exports.',
+    status: 'soon',
+    phase: 3,
+    tags: ['3D', 'Camera paths', 'Loops'],
+  },
+];
+
+export const getTool = (id: string) => TOOLS.find((t) => t.id === id);
