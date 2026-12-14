@@ -127,7 +127,7 @@ rail collapses to icons and remembers its state. Every tool's left and right
 panels can be hidden from the buttons at the right of the header, and each
 tool remembers which panels were open.
 
-`Ctrl/Cmd \\` workspace rail · `Ctrl/Cmd B` left panel · `Ctrl/Cmd .` right
+`Ctrl/Cmd \` workspace rail · `Ctrl/Cmd B` left panel · `Ctrl/Cmd .` right
 panel · `Ctrl/Cmd K` command palette. These work in every tool.
 
 ## Keyboard (Sketchbook)
