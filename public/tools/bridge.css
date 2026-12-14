@@ -1,0 +1,30 @@
+/* Resonance look for framed tools: their Ant-style variables mapped onto the
+   suite's design tokens (src/ui/tokens.css), so both read as one product.
+   Doubled :root beats the apps' own variable blocks, which load after this. */
+:root:root {
+  --p: #1677ff; --pH: #4096ff; --bg: #f5f5f5; --card: #ffffff; --hover: #fafafa;
+  --line: #f0f0f0; --bd: #d9d9d9; --tx: rgba(0, 0, 0, 0.88); --tx2: rgba(0, 0, 0, 0.45);
+  --track: rgba(0, 0, 0, 0.06); --fill: #91caff; --tagbg: #e6f4ff; --tagbd: #91caff; --tagtx: #1677ff;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 1px 6px -1px rgba(0, 0, 0, 0.02), 0 2px 4px rgba(0, 0, 0, 0.02);
+}
+:root:root[data-theme='dark'] {
+  --p: #1668dc; --pH: #3c89e8; --bg: #000000; --card: #141414; --hover: #1f1f1f;
+  --line: #303030; --bd: #424242; --tx: rgba(255, 255, 255, 0.85); --tx2: rgba(255, 255, 255, 0.45);
+  --track: rgba(255, 255, 255, 0.12); --fill: #15417e; --tagbg: #111a2c; --tagbd: #15325b; --tagtx: #3c89e8;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 6px -1px rgba(0, 0, 0, 0.2);
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+* { scrollbar-width: thin; scrollbar-color: rgba(128, 128, 128, 0.35) transparent; }
+:focus-visible { outline: 2px solid #91caff; outline-offset: 1px; }
+
+/* tab strip: the active tab is an underline, never a filled button */
+.tabs .tab.active,
+.tabs .tab.active:hover { background: none; color: var(--p); }
+
+/* Export PNG and Copy share link live in the Resonance header; the tool's
+   own copies stay in the page (the header presses them) but out of sight */
+#png,
+#share { display: none !important; }

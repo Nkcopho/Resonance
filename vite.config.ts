@@ -37,6 +37,10 @@ export default defineConfig({
         // p5 is ~1 MB; precache it so tools work offline
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: 'index.html',
+        // framed tools are real pages: serve them from the precache (their
+        // ?theme= parameter must not stop the match), never the app shell
+        navigateFallbackDenylist: [/\/tools\//],
+        ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^theme$/],
       },
     }),
   ],

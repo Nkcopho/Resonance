@@ -45,3 +45,8 @@
   .suite-center { flex: 1; justify-content: center; gap: 2px; }
   .suite-tool { padding: 0 6px; }
 }
+
+/* tooltips on the right edge open leftwards so they stay on screen */
+.suite-right [data-tip]::after { left: auto; right: 0; transform: translate(0, -4px); }
+.suite-right [data-tip]:hover::after,
+.suite-right [data-tip]:focus-visible::after { transform: translate(0, 0); }

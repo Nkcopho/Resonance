@@ -39,9 +39,10 @@ export const TOOLS: ToolDef[] = [
     tagline: 'Sound made visible as particle art',
     description:
       'Layered frequencies shape sand into Chladni figures across plates, spheres, cubes and 4D forms, rendered on the GPU.',
-    status: 'soon',
+    status: 'ready',
     phase: 2,
     tags: ['WebGPU', '3D and 4D', 'MIDI'],
+    Component: lazy(() => import('../apps/framed/CymaticaApp')),
   },
   {
     id: 'nodal',
@@ -49,9 +50,10 @@ export const TOOLS: ToolDef[] = [
     tagline: 'An accurate vibrating-plate lab',
     description:
       'Real materials, real resonances. Drive a plate or an acoustic box with tones and watch sand find the nodal lines.',
-    status: 'soon',
+    status: 'ready',
     phase: 2,
     tags: ['Physics', 'Acoustics'],
+    Component: lazy(() => import('../apps/framed/NodalApp')),
   },
   {
     id: 'fractal-bloom',

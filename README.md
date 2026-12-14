@@ -7,8 +7,8 @@ shape, record and export.
 | Tool | What it does | Status |
 | --- | --- | --- |
 | **Sketchbook** | 24 generative systems on one canvas: flow fields, flocking, physarum, attractors, Penrose tilings and more. Guide shapes, PNG / SVG / GIF / video / frame exports. | Ready (phase 1) |
-| **Cymatica** | GPU particle art from layered frequencies on plates, spheres, cubes and 4D forms. | Phase 2 |
-| **Nodal** | Accurate vibrating-plate and acoustic-box lab. | Phase 2 |
+| **Cymatica** | GPU particle art from layered frequencies on plates, spheres, cubes and 4D forms (WebGPU, CPU fallback). | Ready (phase 2) |
+| **Nodal** | Accurate vibrating-plate and acoustic-box lab. | Ready (phase 2) |
 | **Fractal Bloom** | Recursive 3D forms, camera paths and audio-reactive growth. | Phase 3 |
 
 Tool names are working names; change them in `src/suite/tools.ts`.
@@ -40,7 +40,29 @@ src/
   apps/sketch/             Sketchbook
     SketchApp.tsx          the tool's UI
     engine/                p5 render loop + 24 generators ("modes")
+  apps/framed/             Cymatica + Nodal hosts (see "Framed tools")
+public/tools/
+  bridge.js, bridge.css    connects a framed tool to the suite
+  cymatica/, nodal/        the tools' own pages (generated, see below)
+scripts/import-chladni.mjs regenerates public/tools/ from a Chladni Suite file
 ```
+
+### Framed tools
+
+Cymatica and Nodal keep their original engines (a WebGPU particle system and a
+plate-physics solver) and run as their own pages inside a frame
+(`src/suite/ToolFrame.tsx`). That keeps proven engines untouched and gives a
+clean shutdown when you leave a tool. `public/tools/bridge.js` joins them to
+the suite: theme, file saving through `saveFile()`, share links in the
+Resonance URL, and `Ctrl/Cmd K`. To update them from a newer Chladni Suite
+file:
+
+```bash
+node scripts/import-chladni.mjs path/to/chladni-suite.html
+```
+
+Nodal's 1.3 MB plate-mode table is split into `plate-modes.js` so the page
+stays small and the table caches on its own.
 
 Principles:
 
@@ -76,8 +98,8 @@ generator · `Ctrl/Cmd K` command palette · `Ctrl/Cmd B` generator panel ·
 
 ## Roadmap
 
-1. **Foundation** (this): suite shell, design system, shared toolkit,
+1. **Done:** suite shell, design system, shared toolkit,
    Sketchbook, PWA.
-2. Bring in Cymatica and Nodal (load Nodal's physics tables as a data file).
+2. **Done:** Cymatica and Nodal (Nodal's physics tables load as a data file).
 3. Bring in Fractal Bloom; shared gallery and presets across tools.
 4. Desktop builds with Tauri (native save dialogs, folders, menus).
