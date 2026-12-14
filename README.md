@@ -1,5 +1,8 @@
 # Resonance
 
+Part of **Ignem**, a family of creative apps: Resonance, Ochre, Signet and
+Kiln. Resonance is the generative art studio.
+
 A suite of generative art tools that runs in the browser and on the desktop.
 Each tool turns a system (sound, physics, recursion, flow) into images you can
 shape, record and export.

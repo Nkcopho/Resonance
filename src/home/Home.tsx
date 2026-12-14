@@ -142,6 +142,7 @@ export default function Home() {
       <SuiteHeader />
       <main className="home-main">
         <section className="home-hero">
+          <p className="home-family">Part of Ignem</p>
           <h1>Resonance</h1>
           <p>
             A studio of generative art tools. Each one turns a system, whether sound, physics, recursion or flow, into

@@ -109,3 +109,4 @@
 }
 .gallery-empty p { margin: 0; }
 @media (max-width: 600px) { .gallery-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; } }
+.home-family { margin: 0 0 2px !important; font-size: 13px !important; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c-text-tertiary) !important; }

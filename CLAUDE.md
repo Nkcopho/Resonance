@@ -1,5 +1,9 @@
 # Resonance: notes for contributors and agents
 
+- The app is plain "Resonance". Ignem is the suite/cloud brand (with Ochre,
+  Signet, Kiln): mention it only as "Part of Ignem" or in an app switcher,
+  never as a prefix on the app name in titles, manifest or desktop name.
+
 - Stack: Vite + React 19 + TypeScript, no UI library at runtime. UI kit lives
   in `src/ui/` on Ant Design style tokens (`src/ui/tokens.css`); reuse its
   components and CSS variables rather than adding new colours or a library.
