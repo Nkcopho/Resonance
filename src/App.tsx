@@ -12,6 +12,8 @@ import { closeCommandPalette, openCommandPalette, usePaletteOpen, useToolCommand
 import { useHotkeys } from './shared/hotkeys';
 import { setTheme } from './shared/theme';
 import { SuiteHeader } from './suite/SuiteHeader';
+import { WorkspaceRail } from './suite/WorkspaceRail';
+import './suite/rail.css';
 
 function Loading({ toolId }: { toolId: string }) {
   return (
@@ -38,12 +40,12 @@ export default function App() {
     ...toolCommands,
     ...TOOLS.filter((t) => t.status === 'ready').map((t) => ({
       id: `open:${t.id}`,
-      group: 'Go to',
+      group: 'Workspaces',
       label: `Open ${t.name}`,
       keywords: t.tagline,
       run: () => navigate(`/${t.id}`),
     })),
-    { id: 'home', group: 'Go to', label: 'All tools', keywords: 'home launcher', run: () => navigate('/') },
+    { id: 'home', group: 'Workspaces', label: 'Home', keywords: 'all tools launcher gallery', run: () => navigate('/') },
     { id: 'theme:light', group: 'Appearance', label: 'Light theme', run: () => setTheme('light') },
     { id: 'theme:dark', group: 'Appearance', label: 'Dark theme', run: () => setTheme('dark') },
     { id: 'theme:auto', group: 'Appearance', label: 'Match system theme', keywords: 'auto', run: () => setTheme('auto') },
@@ -59,7 +61,10 @@ export default function App() {
 
   return (
     <>
-      {page}
+      <div className="suite">
+        <WorkspaceRail />
+        <div className="suite-main">{page}</div>
+      </div>
       <CommandPalette open={paletteOpen} onClose={closeCommandPalette} commands={commands} />
       <Toaster />
     </>

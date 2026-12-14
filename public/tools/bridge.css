@@ -338,9 +338,29 @@ body {
 [data-tool='fractal-bloom'] input[type='range'] { background: transparent !important; }
 [data-tool='fractal-bloom'] .grp { display: none; }
 
+/* ---- collapsible panels (suite header toggles, Ctrl/Cmd B and .) -------- */
+:root { --r-left-w: var(--r-panel-w); --r-right-w: var(--r-panel-w); }
+:root[data-left='closed'] { --r-left-w: 0px; }
+:root[data-right='closed'] { --r-right-w: 0px; }
+[data-tool='cymatica'] #app { grid-template-columns: var(--r-left-w) minmax(0, 1fr) var(--r-right-w); }
+[data-tool='cymatica'] #left { grid-column: 1; }
+[data-tool='cymatica'] #center { grid-column: 2; }
+[data-tool='cymatica'] #right { grid-column: 3; }
+[data-tool='fractal-bloom'] body,
+[data-tool='fractal-bloom'] body.noQ { grid-template-columns: var(--r-left-w) minmax(0, 1fr) var(--r-right-w); }
+[data-tool='fractal-bloom'] #qTgl { display: none !important; }
+[data-left='closed'][data-tool='cymatica'] #left,
+[data-left='closed'][data-tool='fractal-bloom'] #p,
+[data-right='closed'][data-tool='cymatica'] #right,
+[data-right='closed'][data-tool='nodal'] #side,
+[data-right='closed'][data-tool='fractal-bloom'] #q { display: none !important; }
+
 /* ---- narrow windows: panels stack under the stage ------------------------ */
 @media (max-width: 1100px) {
   [data-tool='cymatica'] #app { grid-template-columns: 1fr; grid-template-rows: auto; grid-auto-rows: auto; flex: none; height: auto; }
+  [data-tool='cymatica'] #left,
+  [data-tool='cymatica'] #center,
+  [data-tool='cymatica'] #right { grid-column: auto; }
   [data-tool='cymatica'] #center { min-height: max-content; }
   [data-tool='cymatica'] #stage { flex: none; padding: 12px; }
 }

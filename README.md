@@ -98,8 +98,8 @@ Principles:
 
 ### Add a tool to the suite
 
-Add an entry to `src/suite/tools.ts` with a lazy `Component`. It appears on the
-home screen, in the tool switcher and in the command palette.
+Add an entry to `src/suite/tools.ts` with a lazy `Component` and an `Icon`. It
+appears on the home screen, in the workspace rail and in the command palette.
 
 ## Desktop app
 
@@ -119,6 +119,16 @@ system's web view: WebView2 on Windows, WebKit on macOS and Linux.
   first time; Windows SmartScreen asks you to confirm "Run anyway".
 - WebGPU: Windows (WebView2) and recent macOS have it, so Cymatica runs on the
   GPU there. Linux WebKit doesn't yet, so Cymatica uses its CPU engine.
+
+## Workspaces and panels
+
+Each tool is a workspace, listed with its icon in the rail on the left. The
+rail collapses to icons and remembers its state. Every tool's left and right
+panels can be hidden from the buttons at the right of the header, and each
+tool remembers which panels were open.
+
+`Ctrl/Cmd \\` workspace rail · `Ctrl/Cmd B` left panel · `Ctrl/Cmd .` right
+panel · `Ctrl/Cmd K` command palette. These work in every tool.
 
 ## Keyboard (Sketchbook)
 

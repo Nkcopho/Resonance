@@ -26,7 +26,11 @@
 - Gallery items are a tool's share state (`?s=`) plus a thumbnail
   (`src/shared/gallery.ts`); a tool joins the gallery by being able to make
   a share link.
-- One layout for every tool: suite header, flush 320px panels, a 48px
+- One layout for every tool: workspace rail on the left (`src/suite/WorkspaceRail.tsx`,
+  collapses to icons), suite header with the tool's name, collapsible left/right
+  panels (header toggles, `Ctrl B` / `Ctrl .`; framed tools get them through
+  `ToolFrame`'s `panels` prop and the `data-left`/`data-right` rules in
+  `bridge.css`), flush 320px panels, a 48px
   `.tool-toolbar` over the stage, dotted stage, 32px status bar; values in
   grey mono boxes, underline panel tabs, segmented choices, switches. The
   full spec is at the top of `public/tools/bridge.css`; new tools follow it.

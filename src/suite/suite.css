@@ -14,36 +14,21 @@
 .suite-right { display: flex; align-items: center; gap: 4px; flex: 1 1 0; min-width: 0; }
 .suite-right { justify-content: flex-end; }
 .suite-center { display: flex; align-items: center; gap: 6px; flex: none; }
-.suite-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 8px 0 4px;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  font-weight: 600;
-  font-size: 15px;
-  cursor: pointer;
-}
-.suite-brand:hover { background: var(--c-fill-tertiary); }
-.suite-slash { color: var(--c-text-quaternary); font-size: 18px; }
-.suite-tool { font-weight: 500; }
+.suite-title { margin: 0; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.suite-sub { color: var(--c-text-tertiary); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.suite-left { gap: 12px; }
 
 .suite-loading { flex: 1; display: grid; place-items: center; color: var(--c-text-tertiary); }
 .spinner { width: 20px; height: 20px; border: 2px solid var(--c-fill); border-top-color: var(--c-primary); border-radius: 50%; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 @media (max-width: 720px) {
-  .suite-brand span,
-  .suite-slash,
   .hide-sm { display: none !important; }
   .suite-header { padding: 0 6px; gap: 2px; }
   .suite-left,
   .suite-right { flex: 0 1 auto; gap: 0; }
   .suite-center { flex: 1; justify-content: center; gap: 2px; }
-  .suite-tool { padding: 0 6px; }
+  .suite-left { padding-left: 6px; }
 }
 
 /* tooltips on the right edge open leftwards so they stay on screen */

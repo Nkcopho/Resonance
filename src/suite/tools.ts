@@ -5,7 +5,8 @@
 // screen never pays for p5, WebGPU shaders or physics tables it isn't using.
 // Names are working names: change them here and the whole suite follows.
 // ---------------------------------------------------------------------------
-import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
+import { lazy, type ComponentType, type LazyExoticComponent, type SVGProps } from 'react';
+import { IconCymatica, IconFractalBloom, IconNodal, IconSketchbook } from '../ui/icons';
 
 export type ToolStatus = 'ready' | 'soon';
 
@@ -19,11 +20,14 @@ export interface ToolDef {
   phase: number;
   tags: string[];
   Component?: LazyExoticComponent<ComponentType>;
+  /** workspace icon in the left rail */
+  Icon: ComponentType<SVGProps<SVGSVGElement> & { size?: number }>;
 }
 
 export const TOOLS: ToolDef[] = [
   {
     id: 'sketchbook',
+    Icon: IconSketchbook,
     name: 'Sketchbook',
     tagline: '24 generative systems, one canvas',
     description:
@@ -35,6 +39,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     id: 'cymatica',
+    Icon: IconCymatica,
     name: 'Cymatica',
     tagline: 'Sound made visible as particle art',
     description:
@@ -46,6 +51,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     id: 'nodal',
+    Icon: IconNodal,
     name: 'Nodal',
     tagline: 'An accurate vibrating-plate lab',
     description:
@@ -57,6 +63,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     id: 'fractal-bloom',
+    Icon: IconFractalBloom,
     name: 'Fractal Bloom',
     tagline: 'Recursive 3D forms that grow with sound',
     description:

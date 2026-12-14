@@ -26,5 +26,5 @@ const nameOf = (doc: Document | null) => {
 };
 
 export default function FractalBloomApp() {
-  return <ToolFrame toolId="fractal-bloom" title="Fractal Bloom" actions={ACTIONS} shareTarget="link" galleryName={nameOf} />;
+  return <ToolFrame toolId="fractal-bloom" title="Fractal Bloom" actions={ACTIONS} shareTarget="link" galleryName={nameOf} panels={{ left: 'Scene and audio', right: 'Properties' }} />;
 }

@@ -66,3 +66,26 @@ export const IconKeyboard = (p: P) => <I {...p}><rect x="1.5" y="4" width="13" h
 export const IconArrowLeft = (p: P) => <I {...p}><path d="M13 8H3M7 4L3 8l4 4" /></I>;
 export const IconStar = (p: P) => <I {...p}><path d="M8 2l1.8 3.8 4.2.5-3.1 2.9.8 4.1L8 11.3 4.3 13.3l.8-4.1L2 6.3l4.2-.5z" /></I>;
 export const IconExternal = (p: P) => <I {...p}><path d="M9 2.5h4.5V7M13.5 2.5L7 9M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3" /></I>;
+
+// ---- workspace icons (one per tool) ----
+export const IconHome = (p: P) => <I {...p}><path d="M2.5 7.5L8 3l5.5 4.5M4 6.5V13h3v-3.5h2V13h3V6.5" /></I>;
+export const IconSketchbook = (p: P) => <I {...p}><path d="M2.5 11.5c2-5 4-6 5.5-3s3.5 2 5.5-4" /><path d="M2.5 13.5h11" /></I>;
+export const IconCymatica = (p: P) => (
+  <I {...p}>
+    <circle cx="8" cy="8" r="5.5" />
+    <path d="M4.2 4.2l7.6 7.6M11.8 4.2L4.2 11.8" />
+  </I>
+);
+export const IconNodal = (p: P) => (
+  <I {...p}>
+    <rect x="2.5" y="2.5" width="11" height="11" rx="2" />
+    <path d="M5 8c1.5-2.5 4.5-2.5 6 0M5 8c1.5 2.5 4.5 2.5 6 0" />
+  </I>
+);
+export const IconFractalBloom = (p: P) => (
+  <I {...p}>
+    <path d="M8 13.5V8M8 8L4.5 4.5M8 8l3.5-3.5M4.5 4.5L3 5.5M4.5 4.5L4 2.5M11.5 4.5L13 5.5M11.5 4.5l.5-2" />
+  </I>
+);
+export const IconCollapse = (p: P) => <I {...p}><path d="M10 4L6 8l4 4M3 2.5v11" /></I>;
+export const IconExpand = (p: P) => <I {...p}><path d="M6 4l4 4-4 4M13 2.5v11" /></I>;

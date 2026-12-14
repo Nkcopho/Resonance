@@ -30,7 +30,7 @@ import { PALETTES } from '../../shared/palettes';
 import { useRoute, absoluteUrl, replaceQuery } from '../../shared/router';
 import { copyText } from '../../shared/codec';
 import { toast } from '../../shared/toast';
-import { useHotkeys } from '../../shared/hotkeys';
+import { useHotkeys, modLabel } from '../../shared/hotkeys';
 import { load, save } from '../../shared/storage';
 import { stampName, pickFile, downloadsLikelyBlocked } from '../../shared/files';
 import { addToGallery, thumbnailOf } from '../../shared/gallery';
@@ -371,8 +371,8 @@ export default function SketchApp() {
       <Button icon={<IconDownload />} onClick={() => setExportOpen('still')} disabled={capturing} className="hide-sm">Export</Button>
       <Button iconOnly icon={<IconDownload />} tip="Export" onClick={() => setExportOpen('still')} disabled={capturing} className="show-sm" />
       <span className="divider-v hide-sm" />
-      <Button variant="text" iconOnly active={leftOpen} icon={<IconPanelLeft />} tip="Generators" onClick={() => setLeftOpen((o) => !o)} />
-      <Button variant="text" iconOnly active={rightOpen} icon={<IconPanelRight />} tip="Inspector" onClick={() => setRightOpen((o) => !o)} />
+      <Button variant="text" iconOnly active={leftOpen} icon={<IconPanelLeft />} tip={`Generators (${modLabel} B)`} onClick={() => setLeftOpen((o) => !o)} />
+      <Button variant="text" iconOnly active={rightOpen} icon={<IconPanelRight />} tip={`Inspector (${modLabel} .)`} onClick={() => setRightOpen((o) => !o)} />
     </>
   );
 

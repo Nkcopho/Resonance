@@ -14,5 +14,5 @@ const ACTIONS: FrameAction[] = [
 ];
 
 export default function CymaticaApp() {
-  return <ToolFrame toolId="cymatica" title="Cymatica" actions={ACTIONS} />;
+  return <ToolFrame toolId="cymatica" title="Cymatica" actions={ACTIONS} panels={{ left: 'Scene and layers', right: 'Look and control' }} />;
 }

@@ -9,7 +9,8 @@
                   leaves as a {hash} message that Resonance turns into a link
      - gallery    the tool's own "favourite" button also saves to the
                   suite gallery
-     - shortcuts  Ctrl/Cmd+K opens the suite command palette
+     - panels     the suite header opens and closes the tool's side panels
+     - shortcuts  Ctrl/Cmd+K palette, +B left panel, +. right panel, +\\ rail
    The tool id is the folder name (public/tools/<id>/index.html) and is set
    on <html data-tool>, so bridge.css can target one tool.
    ------------------------------------------------------------------------- */
@@ -117,13 +118,42 @@
   addEventListener('DOMContentLoaded', syncAll);
   setInterval(syncAll, 400);
 
+  // panels: the suite header's panel toggles open and close the tool's left
+  // and right panels (<html data-left|data-right="closed">, see bridge.css)
+  var panels = { left: true, right: true };
+  var q = new URLSearchParams(location.search);
+  if (q.get('left') === '0') panels.left = false;
+  if (q.get('right') === '0') panels.right = false;
+  var applyPanels = function () {
+    var root = document.documentElement;
+    if (panels.left) root.removeAttribute('data-left'); else root.setAttribute('data-left', 'closed');
+    if (panels.right) root.removeAttribute('data-right'); else root.setAttribute('data-right', 'closed');
+    if (tool === 'fractal-bloom' && document.body) {
+      // Fractal Bloom has its own right-panel switch, which also refits the canvas
+      var hidden = document.body.classList.contains('noQ');
+      var btn = document.getElementById('qTgl');
+      if (btn && hidden === panels.right) btn.click();
+    }
+    dispatchEvent(new Event('resize'));
+  };
+  applyPanels();
+  addEventListener('DOMContentLoaded', applyPanels);
+  addEventListener('message', function (e) {
+    if (e.source === P && e.data && e.data.panels) {
+      panels.left = e.data.panels.left !== false;
+      panels.right = e.data.panels.right !== false;
+      applyPanels();
+    }
+  });
+
   // suite shortcuts
   var mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   addEventListener('keydown', function (e) {
-    if ((mac ? e.metaKey : e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
-      e.preventDefault();
-      e.stopPropagation();
-      if (host && host.command) host.command('palette');
-    }
+    if (!(mac ? e.metaKey : e.ctrlKey)) return;
+    var cmd = e.key === 'k' || e.key === 'K' ? 'palette' : e.key === 'b' || e.key === 'B' ? 'toggle-left' : e.key === '.' ? 'toggle-right' : e.key === '\\' ? 'toggle-rail' : '';
+    if (!cmd) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (host && host.command) host.command(cmd);
   }, true);
 })();

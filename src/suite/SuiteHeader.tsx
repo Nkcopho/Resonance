@@ -1,15 +1,15 @@
 // ---------------------------------------------------------------------------
 // The suite header (Ant Layout.Header). Shared by the home screen and every
-// tool: logo + tool switcher on the left, the tool's own controls in the
-// middle (children), suite actions on the right.
+// tool: the workspace name on the left, the tool's own controls in the
+// middle (children), suite actions on the right. Switching tools happens in
+// the workspace rail (WorkspaceRail.tsx).
 // ---------------------------------------------------------------------------
 import type { ReactNode } from 'react';
-import { navigate } from '../shared/router';
 import { cycleTheme, useTheme } from '../shared/theme';
 import { modLabel } from '../shared/hotkeys';
 import { TOOLS } from './tools';
-import { Button, Dropdown } from '../ui/components';
-import { IconAuto, IconCommand, IconGrid, IconMoon, IconSun } from '../ui/icons';
+import { Button } from '../ui/components';
+import { IconAuto, IconCommand, IconMoon, IconSun } from '../ui/icons';
 import { openCommandPalette } from './commands';
 import './suite.css';
 
@@ -29,34 +29,8 @@ export function SuiteHeader({ toolId, children, right }: { toolId?: string; chil
   return (
     <header className="suite-header">
       <div className="suite-left">
-        <button type="button" className="suite-brand" onClick={() => navigate('/')} aria-label="Resonance home">
-          <Logo />
-          <span>Resonance</span>
-        </button>
-        {tool ? (
-          <>
-            <span className="suite-slash">/</span>
-            <Dropdown
-              trigger={(open, toggle) => (
-                <Button variant="text" active={open} onClick={toggle} className="suite-tool">
-                  {tool.name}
-                  <svg width="10" height="10" viewBox="0 0 1024 1024" aria-hidden="true"><path fill="currentColor" d="M140 452l372 372 372-372z" /></svg>
-                </Button>
-              )}
-              items={[
-                ...TOOLS.map((t) => ({
-                  key: t.id,
-                  label: t.name,
-                  desc: t.status === 'ready' ? t.tagline : `Arrives in phase ${t.phase}`,
-                  disabled: t.status !== 'ready',
-                  onSelect: () => navigate(`/${t.id}`),
-                })),
-                'sep' as const,
-                { key: 'home', label: 'All tools', icon: <IconGrid />, onSelect: () => navigate('/') },
-              ]}
-            />
-          </>
-        ) : null}
+        <h1 className="suite-title">{tool ? tool.name : 'Home'}</h1>
+        {tool ? <span className="suite-sub hide-sm">{tool.tagline}</span> : null}
       </div>
       <div className="suite-center">{children}</div>
       <div className="suite-right">

@@ -13,5 +13,5 @@ const ACTIONS: FrameAction[] = [
 ];
 
 export default function NodalApp() {
-  return <ToolFrame toolId="nodal" title="Nodal" actions={ACTIONS} />;
+  return <ToolFrame toolId="nodal" title="Nodal" actions={ACTIONS} panels={{ right: 'Settings panel' }} />;
 }
