@@ -9,9 +9,15 @@ shape, record and export.
 | **Sketchbook** | 24 generative systems on one canvas: flow fields, flocking, physarum, attractors, Penrose tilings and more. Guide shapes, PNG / SVG / GIF / video / frame exports. | Ready (phase 1) |
 | **Cymatica** | GPU particle art from layered frequencies on plates, spheres, cubes and 4D forms (WebGPU, CPU fallback). | Ready (phase 2) |
 | **Nodal** | Accurate vibrating-plate and acoustic-box lab. | Ready (phase 2) |
-| **Fractal Bloom** | Recursive 3D forms, camera paths and audio-reactive growth. | Phase 3 |
+| **Fractal Bloom** | Recursive 3D forms, camera paths, audio-reactive growth and seamless loop exports (WebM, PNG frames, SVG). | Ready (phase 3) |
 
 Tool names are working names; change them in `src/suite/tools.ts`.
+
+**Gallery.** The star in any tool's header (or `H` in Sketchbook, or "Save to
+gallery" in the command palette) keeps the current view, with a thumbnail, in
+one gallery on the home screen. Click an item to reopen it with its exact
+settings. The gallery lives in this browser; Export / Import moves it as a
+JSON file.
 
 ## Run it
 
@@ -36,29 +42,32 @@ src/
                            icons, command palette (no UI library at runtime)
   shared/                  toolkit every tool uses: palettes, file saving,
                            share-link codec, router, theme, audio bus,
-                           hotkeys, storage, toasts, PWA
+                           hotkeys, storage, toasts, gallery, PWA
   apps/sketch/             Sketchbook
     SketchApp.tsx          the tool's UI
     engine/                p5 render loop + 24 generators ("modes")
-  apps/framed/             Cymatica + Nodal hosts (see "Framed tools")
+  apps/framed/             Cymatica, Nodal, Fractal Bloom hosts (see "Framed tools")
 public/tools/
   bridge.js, bridge.css    connects a framed tool to the suite
-  cymatica/, nodal/        the tools' own pages (generated, see below)
-scripts/import-chladni.mjs regenerates public/tools/ from a Chladni Suite file
+  cymatica/, nodal/,       the tools' own pages (generated, see below)
+  fractal-bloom/
+scripts/import-chladni.mjs regenerates cymatica/ + nodal/ from a Chladni Suite file
+scripts/import-recurse.mjs regenerates fractal-bloom/ from a Recurse Studio 3D file
 ```
 
 ### Framed tools
 
-Cymatica and Nodal keep their original engines (a WebGPU particle system and a
-plate-physics solver) and run as their own pages inside a frame
+Cymatica, Nodal and Fractal Bloom keep their original engines (a WebGPU particle
+system, a plate-physics solver and a recursive 3D renderer) and run as their own pages inside a frame
 (`src/suite/ToolFrame.tsx`). That keeps proven engines untouched and gives a
 clean shutdown when you leave a tool. `public/tools/bridge.js` joins them to
 the suite: theme, file saving through `saveFile()`, share links in the
-Resonance URL, and `Ctrl/Cmd K`. To update them from a newer Chladni Suite
-file:
+Resonance URL, the shared gallery, and `Ctrl/Cmd K`. To update them from newer
+source files:
 
 ```bash
 node scripts/import-chladni.mjs path/to/chladni-suite.html
+node scripts/import-recurse.mjs path/to/recurse_studio_3d.html
 ```
 
 Nodal's 1.3 MB plate-mode table is split into `plate-modes.js` so the page
@@ -91,7 +100,8 @@ home screen, in the tool switcher and in the command palette.
 
 ## Keyboard (Sketchbook)
 
-`Space` play/pause · `R` new seed · `Z` step · `S` save PNG · `X` export ·
+`Space` play/pause · `R` new seed · `Z` step · `S` save PNG · `H` save to
+gallery · `X` export ·
 `G` GIF · `[` `]` previous/next generator · `1`–`0`, `Q`…`F` jump to a
 generator · `Ctrl/Cmd K` command palette · `Ctrl/Cmd B` generator panel ·
 `Ctrl/Cmd .` inspector.
@@ -101,5 +111,5 @@ generator · `Ctrl/Cmd K` command palette · `Ctrl/Cmd B` generator panel ·
 1. **Done:** suite shell, design system, shared toolkit,
    Sketchbook, PWA.
 2. **Done:** Cymatica and Nodal (Nodal's physics tables load as a data file).
-3. Bring in Fractal Bloom; shared gallery and presets across tools.
+3. **Done:** Fractal Bloom, and one gallery shared by every tool.
 4. Desktop builds with Tauri (native save dialogs, folders, menus).

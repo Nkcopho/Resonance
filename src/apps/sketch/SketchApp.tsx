@@ -24,7 +24,7 @@ import type { Command } from '../../ui/CommandPalette';
 import { Button, Kbd, Panel, Segmented, Select, Slider, Switch } from '../../ui/components';
 import {
   IconCursor, IconDice, IconDownload, IconPalette, IconPanelLeft, IconPanelRight, IconPause, IconPlay,
-  IconReset, IconSearch, IconShape, IconShare, IconSliders, IconSpeed, IconStep, IconClose, IconImage,
+  IconReset, IconSearch, IconShape, IconShare, IconStar, IconSliders, IconSpeed, IconStep, IconClose, IconImage,
 } from '../../ui/icons';
 import { PALETTES } from '../../shared/palettes';
 import { useRoute, absoluteUrl, replaceQuery } from '../../shared/router';
@@ -33,6 +33,7 @@ import { toast } from '../../shared/toast';
 import { useHotkeys } from '../../shared/hotkeys';
 import { load, save } from '../../shared/storage';
 import { stampName, pickFile, downloadsLikelyBlocked } from '../../shared/files';
+import { addToGallery, thumbnailOf } from '../../shared/gallery';
 import './sketch.css';
 
 const TOOL_ID = 'sketchbook';
@@ -226,10 +227,10 @@ export default function SketchApp() {
     toast(alphaBg ? 'PNG saved with transparency' : 'PNG saved', 'success');
   };
 
-  const shareLink = async () => {
+  const sharePayload = () => {
     const d = engineRef.current?.debug();
-    if (!d) return;
-    const payload = encodeShare({
+    if (!d) return null;
+    return encodeShare({
       mode: d.mode,
       seed: d.seed,
       pal: paletteId,
@@ -242,10 +243,32 @@ export default function SketchApp() {
       clps: clipOn && clipSoft > 0 ? clipSoft : undefined,
       frm: frame !== 'fit' ? frame : undefined,
     });
+  };
+
+  const shareLink = async () => {
+    const payload = sharePayload();
+    if (!payload) return;
     replaceQuery({ s: payload });
     const ok = await copyText(absoluteUrl(`/${TOOL_ID}`, { s: payload }));
     toast(ok ? 'Share link copied. It recreates this exact artwork.' : 'Share link is in the address bar', ok ? 'success' : 'info');
   };
+
+  const saveToGalleryNow = () => {
+    const payload = sharePayload();
+    if (!payload) return;
+    const pal = PALETTES.find((p) => p.id === paletteId)?.name;
+    addToGallery({
+      tool: TOOL_ID,
+      name: `${getMode(modeIdRef.current).name}${pal ? ` · ${pal}` : ''}`,
+      s: payload,
+      thumb: thumbnailOf(engineRef.current?.canvasEl()),
+    });
+    toast('Saved to the gallery on the home screen', 'success');
+  };
+
+  // the command list is built once; route its actions through the latest closures
+  const live = useRef({ shareLink, saveStillNow, saveToGalleryNow });
+  live.current = { shareLink, saveStillNow, saveToGalleryNow };
 
   const svgBlocked = modeId === 'physarum' ? 'Physarum is a raster field, so it has no vector paths. Use PNG, video or GIF.' : null;
 
@@ -279,6 +302,7 @@ export default function SketchApp() {
     r: randomize,
     z: step,
     s: () => void saveStillNow(),
+    h: saveToGalleryNow,
     g: () => setExportOpen('gif'),
     x: () => setExportOpen('still'),
     '[': () => cycleMode(-1),
@@ -295,8 +319,9 @@ export default function SketchApp() {
     { id: 'sk:seed', group: 'Sketchbook', label: 'New seed (randomize)', keywords: 'random dice', kbd: 'R', run: randomize },
     { id: 'sk:restart', group: 'Sketchbook', label: 'Restart with the same seed', keywords: 'reset', run: () => engineRef.current?.reset() },
     { id: 'sk:step', group: 'Sketchbook', label: 'Step one frame', kbd: 'Z', run: step },
-    { id: 'sk:share', group: 'Sketchbook', label: 'Copy share link', keywords: 'url link', run: () => void shareLink() },
-    { id: 'sk:png', group: 'Export', label: 'Save PNG still', kbd: 'S', run: () => void saveStillNow() },
+    { id: 'sk:share', group: 'Sketchbook', label: 'Copy share link', keywords: 'url link', run: () => void live.current.shareLink() },
+    { id: 'sk:fav', group: 'Sketchbook', label: 'Save to gallery', keywords: 'favourite favorite star keep bookmark', kbd: 'H', run: () => live.current.saveToGalleryNow() },
+    { id: 'sk:png', group: 'Export', label: 'Save PNG still', kbd: 'S', run: () => void live.current.saveStillNow() },
     { id: 'sk:svg', group: 'Export', label: 'Export SVG vector', keywords: 'plotter', run: () => setExportOpen('svg') },
     { id: 'sk:video', group: 'Export', label: 'Record video', keywords: 'webm', run: () => setExportOpen('video') },
     { id: 'sk:gif', group: 'Export', label: 'Export GIF loop', kbd: 'G', run: () => setExportOpen('gif') },
@@ -342,6 +367,7 @@ export default function SketchApp() {
 
   const headerRight = (
     <>
+      <Button variant="text" iconOnly icon={<IconStar />} tip="Save to gallery (H)" onClick={saveToGalleryNow} disabled={capturing} />
       <Button variant="text" iconOnly icon={<IconShare />} tip="Copy share link" onClick={() => void shareLink()} className="hide-sm" />
       <Button icon={<IconDownload />} onClick={() => setExportOpen('still')} disabled={capturing} className="hide-sm">Export</Button>
       <Button iconOnly icon={<IconDownload />} tip="Export" onClick={() => setExportOpen('still')} disabled={capturing} className="show-sm" />

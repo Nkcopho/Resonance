@@ -61,9 +61,10 @@ export const TOOLS: ToolDef[] = [
     tagline: 'Recursive 3D forms that grow with sound',
     description:
       'Layered recursion rules, camera paths and audio-reactive growth, with seamless loop exports.',
-    status: 'soon',
+    status: 'ready',
     phase: 3,
     tags: ['3D', 'Camera paths', 'Loops'],
+    Component: lazy(() => import('../apps/framed/FractalBloomApp')),
   },
 ];
 

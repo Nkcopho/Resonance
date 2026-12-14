@@ -26,5 +26,14 @@ body {
 
 /* Export PNG and Copy share link live in the Resonance header; the tool's
    own copies stay in the page (the header presses them) but out of sight */
-#png,
-#share { display: none !important; }
+[data-tool='cymatica'] #png,
+[data-tool='cymatica'] #share,
+[data-tool='nodal'] #png,
+[data-tool='nodal'] #share { display: none !important; }
+
+/* Fractal Bloom: the suite header carries the brand and the theme switch,
+   and the "preview frame" download warning does not apply inside Resonance
+   (files are saved by the suite) */
+[data-tool='fractal-bloom'] #top .brand,
+[data-tool='fractal-bloom'] #top label.theme,
+[data-tool='fractal-bloom'] #emb { display: none !important; }
