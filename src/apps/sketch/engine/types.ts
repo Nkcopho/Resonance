@@ -16,6 +16,7 @@
 // ---------------------------------------------------------------------------
 import type p5 from 'p5';
 import type { ShapeTarget } from './shapeTarget';
+import type { AffectorField } from './affectors';
 
 export type RenderStyle = 'trail' | 'redraw';
 
@@ -72,6 +73,8 @@ export interface Env {
   shape: ShapeTarget | null;
   /** transparent-background export mode (trail fades erase to alpha) */
   alpha: boolean;
+  /** placed affectors, compiled to canvas space for this frame */
+  field: AffectorField;
 }
 
 export interface ModeDef {
@@ -80,6 +83,8 @@ export interface ModeDef {
   blurb: string;
   /** 'mouse' modes respond to the cursor attract/repel control */
   interaction: 'mouse' | 'view';
+  /** true when the mode's particles respond to placed affectors */
+  affectors?: boolean;
   schema: ParamDef[];
   setup(env: Env): void;
   /** advance simulation + (for trail modes) paint one incremental frame */

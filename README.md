@@ -132,6 +132,18 @@ tool remembers which panels were open.
 `Ctrl/Cmd \` workspace rail · `Ctrl/Cmd B` left panel · `Ctrl/Cmd .` right
 panel · `Ctrl/Cmd K` command palette. These work in every tool.
 
+## Affectors (Sketchbook)
+
+Affectors are shapes you place on the canvas (circle, ring, box or line) that
+change the particles passing through them: attract, repel, swirl, turbulence,
+slow, speed up, grow, shrink, tint, or draw them as another mark (square,
+triangle, dash, cross, ring, dot). Add them from the Affectors panel or by
+double-clicking the canvas; drag to move, use the handles to resize and
+rotate, `Delete` removes the selected one. They work in Flow Field, Emitter,
+Flocking, Bubbles and Brownian Walk, travel in share links and the gallery,
+and their outlines are never exported. Code: `src/apps/sketch/engine/affectors.ts`
+(a mode opts in with `affectors: true` and calls `env.field.apply()` per particle).
+
 ## Keyboard (Sketchbook)
 
 `Space` play/pause · `R` new seed · `Z` step · `S` save PNG · `H` save to

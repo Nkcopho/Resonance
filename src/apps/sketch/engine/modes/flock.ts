@@ -11,6 +11,7 @@
 import type { Env, ModeDef, Params } from '../types';
 import { applyMouseForce } from './shared';
 import { vec } from '../vector';
+import { stamp, type AffForm } from '../affectors';
 
 interface Boid {
   x: number;
@@ -18,6 +19,10 @@ interface Boid {
   vx: number;
   vy: number;
   r: number; // fixed random for accent coloring
+  /** affector results from the last step, used when drawing */
+  sz?: number;
+  acc?: boolean;
+  form?: AffForm | null;
 }
 
 let boids: Boid[] = [];
@@ -44,6 +49,7 @@ export const flock: ModeDef = {
   name: 'Flocking',
   blurb: 'Boids that flock, scatter and swarm around your cursor.',
   interaction: 'mouse',
+  affectors: true,
   schema: [
     { key: 'count', label: 'Boids', type: 'slider', min: 50, max: 800, step: 10, default: 320 },
     { key: 'maxSpeed', label: 'Max speed', type: 'slider', min: 20, max: 160, step: 2, default: 70 },
@@ -136,6 +142,18 @@ export const flock: ModeDef = {
 
       ({ vx: fx, vy: fy } = applyMouseForce(fx, fy, b.x, b.y, mouse, mouseMode, mouseStrength * 1.6, mouseRadius));
 
+      let mul = 1;
+      b.acc = b.r < (p.accentShare as number);
+      b.sz = 1;
+      b.form = null;
+      if (env.field.active) {
+        const o = env.field.apply(b.x, b.y, fx, fy, b.r);
+        fx += (o.vx - fx) * 1.6;
+        fy += (o.vy - fy) * 1.6;
+        mul = o.speed; b.sz = o.size; b.form = o.form;
+        if (o.tint > 0 && ((b.r * 7.31) % 1) < o.tint) b.acc = true;
+      }
+
       b.vx += fx * dt;
       b.vy += fy * dt;
       // clamp speed
@@ -145,16 +163,23 @@ export const flock: ModeDef = {
       else if (sp < minSp && sp > 0.001) { b.vx = (b.vx / sp) * minSp; b.vy = (b.vy / sp) * minSp; }
 
       const px = b.x, py = b.y;
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
+      b.x += b.vx * dt * mul;
+      b.y += b.vy * dt * mul;
       if (b.x < 0) b.x += env.w; else if (b.x > env.w) b.x -= env.w;
       if (b.y < 0) b.y += env.h; else if (b.y > env.h) b.y -= env.h;
 
       if (paint) {
         const s = env.s;
-        s.stroke(b.r < (p.accentShare as number) ? env.palette.accent : env.palette.ink);
-        s.line(px, py, b.x, b.y);
-        vec.seg(px, py, b.x, b.y, b.r < (p.accentShare as number) ? 1 : 0);
+        const col = b.acc ? env.palette.accent : env.palette.ink;
+        const sw = p.strokeWeight as number;
+        if (b.form) {
+          if ((env.frame + ((b.r * 997) | 0)) % 5 === 0) stamp(s, b.x, b.y, sw * (b.sz ?? 1) * 4, b.form, Math.atan2(b.vy, b.vx), col, b.acc ? 1 : 0);
+        } else if (Math.abs(b.x - px) < env.w / 2 && Math.abs(b.y - py) < env.h / 2) {
+          s.stroke(col);
+          s.strokeWeight(sw * (b.sz ?? 1));
+          s.line(px, py, b.x, b.y);
+          vec.seg(px, py, b.x, b.y, b.acc ? 1 : 0);
+        }
       }
     }
   },
@@ -162,12 +187,21 @@ export const flock: ModeDef = {
   redraw(env: Env) {
     const { s, params: p, palette } = env;
     s.strokeWeight(p.strokeWeight as number);
+    const sw = p.strokeWeight as number;
     for (const b of boids) {
-      s.stroke(b.r < (p.accentShare as number) ? palette.accent : palette.ink);
+      const acc = b.acc ?? b.r < (p.accentShare as number);
+      const col = acc ? palette.accent : palette.ink;
+      const sz = b.sz ?? 1;
+      if (b.form) {
+        stamp(s, b.x, b.y, sw * sz * 4, b.form, Math.atan2(b.vy, b.vx), col, acc ? 1 : 0);
+        continue;
+      }
+      s.stroke(col);
+      s.strokeWeight(sw * sz);
       // short tail along the heading, length grows with speed
       const k = 0.09;
       s.line(b.x - b.vx * k, b.y - b.vy * k, b.x, b.y);
-      vec.seg(b.x - b.vx * k, b.y - b.vy * k, b.x, b.y, b.r < (p.accentShare as number) ? 1 : 0);
+      vec.seg(b.x - b.vx * k, b.y - b.vy * k, b.x, b.y, acc ? 1 : 0);
     }
   },
 };
