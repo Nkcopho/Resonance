@@ -89,3 +89,11 @@ export const IconFractalBloom = (p: P) => (
 );
 export const IconCollapse = (p: P) => <I {...p}><path d="M10 4L6 8l4 4M3 2.5v11" /></I>;
 export const IconExpand = (p: P) => <I {...p}><path d="M6 4l4 4-4 4M13 2.5v11" /></I>;
+export const IconTessera = (p: P) => (
+  <I {...p}>
+    <rect x="2.5" y="2.5" width="11" height="11" rx="1.5" />
+    <path d="M2.5 8A5.5 5.5 0 0 0 8 2.5M8 13.5A5.5 5.5 0 0 1 13.5 8" />
+  </I>
+);
+export const IconPencil = (p: P) => <I {...p}><path d="M10.5 2.5l3 3-8 8H2.5v-3zM9 4l3 3" /></I>;
+export const IconUndo = (p: P) => <I {...p}><path d="M5.5 3L2.5 6l3 3M2.5 6H10a3.5 3.5 0 0 1 0 7H7" /></I>;

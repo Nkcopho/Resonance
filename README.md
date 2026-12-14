@@ -13,6 +13,7 @@ shape, record and export.
 | **Cymatica** | GPU particle art from layered frequencies on plates, spheres, cubes and 4D forms (WebGPU, CPU fallback). | Ready (phase 2) |
 | **Nodal** | Accurate vibrating-plate and acoustic-box lab. | Ready (phase 2) |
 | **Fractal Bloom** | Recursive 3D forms, camera paths, audio-reactive growth and seamless loop exports (WebM, PNG frames, SVG). | Ready (phase 3) |
+| **Tessera** *(working name)* | Seamless patterns: all 17 wallpaper symmetry groups with a motif you can draw into, Islamic star patterns (Hankin's method on 7 tilings) and Truchet tiles. Exports a seamless PNG or layered SVG repeat. | New |
 
 Tool names are working names; change them in `src/suite/tools.ts`.
 
@@ -50,6 +51,7 @@ src/
     SketchApp.tsx          the tool's UI
     engine/                p5 render loop + 24 generators ("modes")
   apps/framed/             Cymatica, Nodal, Fractal Bloom hosts (see "Framed tools")
+  apps/tessera/            Tessera: pattern engine (engine/) and its panels
 public/tools/
   bridge.js, bridge.css    connects a framed tool to the suite
   cymatica/, nodal/,       the tools' own pages (generated, see below)

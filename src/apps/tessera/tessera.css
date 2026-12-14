@@ -1,0 +1,138 @@
+/* Tessera: the suite tool layout (see the spec at the top of
+   public/tools/bridge.css), same metrics as Sketchbook. */
+.tessera { height: 100%; display: flex; flex-direction: column; }
+.ts-body { position: relative; flex: 1; min-height: 0; display: flex; }
+
+/* ---------- panels ---------- */
+.ts-sider { flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--c-bg-container); }
+.ts-sider[hidden] { display: none; }
+.ts-left { width: var(--inspector-w); border-right: 1px solid var(--c-border-secondary); }
+.ts-right { width: var(--inspector-w); border-left: 1px solid var(--c-border-secondary); overflow-y: auto; }
+
+.ts-family { padding: 12px 12px 8px; }
+.ts-family .seg { display: flex; }
+.ts-family .seg > button { flex: 1; }
+.ts-list { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
+.ts-group { margin-bottom: 8px; }
+.ts-group-title { padding: 8px 8px 4px; font-size: var(--fs-sm); color: var(--c-text-tertiary); }
+.ts-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 8px 4px 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--motion), color var(--motion);
+}
+.ts-item:hover { background: var(--c-fill-tertiary); }
+.ts-item.on { background: var(--c-primary-bg); color: var(--c-primary); }
+.ts-item-code {
+  flex: none;
+  min-width: 52px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--c-fill-tertiary);
+  font-family: var(--font-mono, monospace);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+.ts-item.on .ts-item-code { background: transparent; font-weight: 600; }
+.ts-item-name { flex: none; font-weight: 500; min-width: 72px; }
+.ts-item-blurb { flex: 1; min-width: 0; font-size: var(--fs-sm); color: var(--c-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ts-item.on .ts-item-blurb { color: inherit; }
+.ts-left-foot { display: flex; align-items: center; gap: 4px; padding: 10px 16px; border-top: 1px solid var(--c-border-secondary); }
+
+.ts-inspector-head { display: flex; align-items: flex-start; justify-content: space-between; padding: 14px 16px 12px; border-bottom: 1px solid var(--c-border-secondary); }
+.ts-inspector-title { font-weight: 600; font-size: 15px; }
+
+/* ---------- stage column ---------- */
+.ts-center { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ts-toolbar-gap { flex: 1; }
+.ts-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 16px 16px 48px;
+  background:
+    radial-gradient(circle at 1px 1px, var(--c-fill-secondary) 1px, transparent 0) 0 0 / 20px 20px,
+    var(--c-stage);
+  overflow: hidden;
+}
+.ts-host { position: relative; width: 100%; height: 100%; border-radius: var(--radius); box-shadow: var(--shadow-2); overflow: hidden; }
+.ts-hint {
+  position: absolute;
+  top: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  background: var(--c-bg-elevated);
+  box-shadow: var(--shadow-1);
+  font-size: var(--fs-sm);
+  color: var(--c-text-secondary);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.ts-status {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 32px;
+  padding: 0 16px;
+  font-size: var(--fs-sm);
+  color: var(--c-text-tertiary);
+  background: var(--c-bg-container);
+  border-top: 1px solid var(--c-border-secondary);
+}
+.ts-status-name { color: var(--c-text); font-weight: 500; flex: none; }
+.ts-status-blurb { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ts-status-meta { flex: none; }
+
+/* ---------- inspector widgets ---------- */
+.ts-swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+.ts-swatch { display: grid; gap: 4px; justify-items: center; padding: 0; border: 0; background: none; cursor: pointer; font-size: 11px; color: var(--c-text-secondary); }
+.ts-swatch .sw { position: relative; width: 100%; aspect-ratio: 1.4; border-radius: var(--radius); box-shadow: inset 0 0 0 1px var(--c-fill-secondary); transition: box-shadow var(--motion); }
+.ts-swatch .sw i { position: absolute; bottom: 6px; width: 10px; height: 10px; border-radius: 50%; }
+.ts-swatch .sw i:first-child { left: 8px; }
+.ts-swatch .sw i:last-child { left: 20px; }
+.ts-swatch:hover .sw { box-shadow: 0 0 0 2px var(--c-primary-border); }
+.ts-swatch.on .sw { box-shadow: 0 0 0 2px var(--c-primary); }
+.ts-swatch.on { color: var(--c-text); }
+
+/* ---------- export dialog ---------- */
+.ts-export { display: grid; grid-template-columns: 240px 1fr; gap: 20px; }
+.ts-export-formats { display: grid; gap: 4px; align-content: start; }
+.ts-export-format { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid transparent; border-radius: var(--radius); background: transparent; text-align: left; cursor: pointer; }
+.ts-export-format svg { margin-top: 3px; flex: none; color: var(--c-text-tertiary); }
+.ts-export-format b { display: block; font-weight: 500; }
+.ts-export-format small { display: block; color: var(--c-text-tertiary); font-size: var(--fs-sm); line-height: 1.4; }
+.ts-export-format:hover { background: var(--c-fill-tertiary); }
+.ts-export-format.on { background: var(--c-primary-bg); border-color: var(--c-primary-border); }
+.ts-export-format.on svg, .ts-export-format.on b { color: var(--c-primary); }
+.ts-export-opts { min-width: 0; padding-top: 4px; }
+
+/* ---------- responsive ---------- */
+.tessera .show-sm { display: none !important; }
+.ts-scrim { display: none; }
+@media (max-width: 900px) {
+  .ts-left { position: absolute; z-index: 15; top: 0; bottom: 0; left: 0; box-shadow: var(--shadow-2); }
+  .tessera.left-open .ts-scrim { display: block; position: absolute; inset: 0; z-index: 14; background: rgba(0, 0, 0, 0.25); }
+}
+@media (max-width: 720px) {
+  .tessera .hide-sm { display: none !important; }
+  .tessera .show-sm { display: inline-flex !important; }
+  .ts-right { position: absolute; z-index: 15; top: 0; bottom: 0; right: 0; width: min(var(--inspector-w), 92vw); box-shadow: var(--shadow-2); }
+  .tessera.right-open .ts-scrim { display: block; position: absolute; inset: 0; z-index: 14; background: rgba(0, 0, 0, 0.25); }
+  .ts-status-blurb { display: none; }
+  .ts-stage { padding: 8px 8px 40px; }
+  .ts-export { grid-template-columns: 1fr; }
+}
