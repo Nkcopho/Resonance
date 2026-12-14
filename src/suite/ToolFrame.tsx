@@ -30,7 +30,7 @@ export interface FrameAction {
 }
 
 interface ResonanceHost {
-  save(blob: Blob, name: string): Promise<void>;
+  save(blob: Blob, name: string): Promise<boolean>;
   command(name: string): void;
 }
 
@@ -87,8 +87,9 @@ export function ToolFrame({ toolId, title, actions, shareTarget = 'share', pngTa
     window.__resonance = {
       save: async (blob, name) => {
         const ext = (name.split('.').pop() || 'bin').toLowerCase();
-        await saveFile(blob, stampName(toolId, ext));
-        toast(`${ext.toUpperCase()} saved`, 'success');
+        const ok = await saveFile(blob, stampName(toolId, ext));
+        if (ok) toast(`${ext.toUpperCase()} saved`, 'success');
+        return ok;
       },
       command: (name) => {
         if (name === 'palette') openCommandPalette();

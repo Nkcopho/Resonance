@@ -7,7 +7,11 @@
   goes in `src/shared/` (file saving, palettes, share links, audio, theme,
   hotkeys). Don't import one tool from another.
 - Save files only through `saveFile()` in `src/shared/files.ts` so the
-  desktop shell can swap in native dialogs.
+  desktop shell can swap in native dialogs. It resolves `false` when the
+  person cancels: only toast "saved" when it returns `true`.
+- Desktop (Tauri 2) lives in `src-tauri/`; web-vs-desktop differences go in
+  `src/shared/desktop.ts`. The desktop web view is WebKit on macOS/Linux:
+  feature-check APIs Safari lacks (e.g. `requestIdleCallback`).
 - Render loops stay outside React; React pushes settings into the engine.
 - No network calls at runtime: the suite must work offline (PWA precache).
 - Check with `npm run typecheck` and `npm run build`.

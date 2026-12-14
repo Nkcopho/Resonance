@@ -777,7 +777,7 @@ export { saveFile as downloadBlob };
  * PNG still. scale 1 = native canvas (already 2x supersampled), higher
  * values upscale with smoothing (soft but huge).
  */
-export async function saveStill(canvas: HTMLCanvasElement, scale: number, name: string) {
+export async function saveStill(canvas: HTMLCanvasElement, scale: number, name: string): Promise<boolean> {
   const target = document.createElement('canvas');
   target.width = canvas.width * scale;
   target.height = canvas.height * scale;
@@ -786,5 +786,5 @@ export async function saveStill(canvas: HTMLCanvasElement, scale: number, name: 
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(canvas, 0, 0, target.width, target.height);
   const blob = await new Promise<Blob | null>((res) => target.toBlob(res, 'image/png'));
-  if (blob) await saveFile(blob, name);
+  return blob ? saveFile(blob, name) : false;
 }

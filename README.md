@@ -98,6 +98,25 @@ Principles:
 Add an entry to `src/suite/tools.ts` with a lazy `Component`. It appears on the
 home screen, in the tool switcher and in the command palette.
 
+## Desktop app
+
+The desktop app is the same build wrapped by [Tauri 2](https://tauri.app)
+(`src-tauri/`). Every export opens a native "Save as" dialog that remembers
+the last folder (`save_file` in `src-tauri/src/lib.rs`, wired up by
+`src/shared/desktop.ts`). The installers are about 3 MB because Tauri uses the
+system's web view: WebView2 on Windows, WebKit on macOS and Linux.
+
+- **Get installers:** GitHub → Actions → "Desktop builds" → Run workflow (or
+  push a tag like `v0.1.0`). It makes a draft release with a `.dmg` for each
+  Mac type, `.msi`/`.exe` for Windows and `.AppImage`/`.deb`/`.rpm` for Linux.
+- **Run locally:** install Rust and the
+  [Tauri prerequisites](https://tauri.app/start/prerequisites/), then
+  `npm run desktop` (dev) or `npm run desktop:build` (installer for your OS).
+- The builds are unsigned for now. macOS asks you to right-click → Open the
+  first time; Windows SmartScreen asks you to confirm "Run anyway".
+- WebGPU: Windows (WebView2) and recent macOS have it, so Cymatica runs on the
+  GPU there. Linux WebKit doesn't yet, so Cymatica uses its CPU engine.
+
 ## Keyboard (Sketchbook)
 
 `Space` play/pause · `R` new seed · `Z` step · `S` save PNG · `H` save to
@@ -112,4 +131,4 @@ generator · `Ctrl/Cmd K` command palette · `Ctrl/Cmd B` generator panel ·
    Sketchbook, PWA.
 2. **Done:** Cymatica and Nodal (Nodal's physics tables load as a data file).
 3. **Done:** Fractal Bloom, and one gallery shared by every tool.
-4. Desktop builds with Tauri (native save dialogs, folders, menus).
+4. **Done:** desktop app with Tauri (native save dialogs, installers built on GitHub).

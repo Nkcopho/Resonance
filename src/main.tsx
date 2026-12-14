@@ -5,6 +5,7 @@ import './ui/base.css';
 import './shared/theme';
 import App from './App';
 import { registerPwa } from './shared/pwa';
+import { initDesktop } from './shared/desktop';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -13,3 +14,4 @@ createRoot(document.getElementById('root')!).render(
 );
 
 registerPwa();
+void initDesktop();

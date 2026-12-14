@@ -14,20 +14,23 @@ import { SuiteHeader } from '../suite/SuiteHeader';
 import { IconChevron, IconClose, IconDownload, IconStar, IconUpload } from '../ui/icons';
 import './home.css';
 
+function lazyArt(c: HTMLCanvasElement, id: string, dark: boolean) {
+  let cancelled = false;
+  const run = () => !cancelled && import('./cardArt').then((m) => !cancelled && m.drawCardArt(c, id, dark));
+  // Safari/WebKit (and so the macOS and Linux desktop apps) has no requestIdleCallback
+  const idle = typeof requestIdleCallback === 'function';
+  const h = idle ? requestIdleCallback(run) : window.setTimeout(run, 30);
+  return () => {
+    cancelled = true;
+    if (idle) cancelIdleCallback(h);
+    else window.clearTimeout(h);
+  };
+}
+
 function ToolCard({ tool, dark }: { tool: ToolDef; dark: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const c = ref.current;
-    if (!c) return;
-    let cancelled = false;
-    // defer so the first paint of the page is never blocked by cover art
-    const id = requestIdleCallback?.(() => !cancelled && import('./cardArt').then((m) => m.drawCardArt(c, tool.id, dark)))
-      ?? window.setTimeout(() => import('./cardArt').then((m) => m.drawCardArt(c, tool.id, dark)), 30);
-    return () => {
-      cancelled = true;
-      if (typeof cancelIdleCallback === 'function') cancelIdleCallback(id as number);
-    };
-  }, [tool.id, dark]);
+  // cover art is drawn when the browser is idle, so it never blocks first paint
+  useEffect(() => (ref.current ? lazyArt(ref.current, tool.id, dark) : undefined), [tool.id, dark]);
 
   const ready = tool.status === 'ready';
   const open = () => ready && navigate(`/${tool.id}`);
@@ -57,16 +60,6 @@ function ToolCard({ tool, dark }: { tool: ToolDef; dark: boolean }) {
       </div>
     </article>
   );
-}
-
-function lazyArt(c: HTMLCanvasElement, id: string, dark: boolean) {
-  let cancelled = false;
-  const run = () => !cancelled && import('./cardArt').then((m) => !cancelled && m.drawCardArt(c, id, dark));
-  const h = typeof requestIdleCallback === 'function' ? requestIdleCallback(run) : window.setTimeout(run, 30);
-  return () => {
-    cancelled = true;
-    if (typeof cancelIdleCallback === 'function') cancelIdleCallback(h as number);
-  };
 }
 
 function GalleryCard({ item, dark }: { item: GalleryItem; dark: boolean }) {

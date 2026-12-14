@@ -4,7 +4,8 @@
 // download; a desktop shell (Tauri) registers its own saver with
 // setFileSaver() so every tool gets native save dialogs at once.
 // ---------------------------------------------------------------------------
-export type FileSaver = (blob: Blob, name: string) => Promise<void>;
+/** resolves false when the person cancelled (e.g. closed a native save dialog) */
+export type FileSaver = (blob: Blob, name: string) => Promise<boolean>;
 
 let customSaver: FileSaver | null = null;
 
@@ -14,6 +15,7 @@ export function setFileSaver(fn: FileSaver | null) {
 
 /** true when we run inside a sandboxed frame that silently blocks downloads */
 export function downloadsLikelyBlocked(): boolean {
+  if (customSaver) return false;
   try {
     return window.self !== window.top && !('showSaveFilePicker' in window);
   } catch {
@@ -34,9 +36,11 @@ function anchorDownload(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
-export async function saveFile(blob: Blob, name: string): Promise<void> {
+/** Save a file. Resolves false if the person cancelled the save dialog. */
+export async function saveFile(blob: Blob, name: string): Promise<boolean> {
   if (customSaver) return customSaver(blob, name);
   anchorDownload(blob, name);
+  return true;
 }
 
 /** Read a user-picked file as text (SVG, JSON presets ...). */

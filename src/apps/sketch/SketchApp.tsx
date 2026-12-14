@@ -223,7 +223,7 @@ export default function SketchApp() {
     const c = engineRef.current?.canvasEl();
     if (!c) return;
     if (downloadsLikelyBlocked()) toast('Downloads may be blocked in this embedded preview. Open Resonance in its own tab to save files.', 'error', 5000);
-    await saveStill(c, 1, stampName(`sketchbook_${modeIdRef.current}`, 'png'));
+    if (!(await saveStill(c, 1, stampName(`sketchbook_${modeIdRef.current}`, 'png')))) return;
     toast(alphaBg ? 'PNG saved with transparency' : 'PNG saved', 'success');
   };
 
@@ -277,8 +277,7 @@ export default function SketchApp() {
     if (o.kind === 'still') {
       const c = engineRef.current?.canvasEl();
       if (c) {
-        await saveStill(c, o.scale, stampName(`sketchbook_${modeId}`, 'png'));
-        toast('PNG saved', 'success');
+        if (await saveStill(c, o.scale, stampName(`sketchbook_${modeId}`, 'png'))) toast('PNG saved', 'success');
       }
       return;
     }
