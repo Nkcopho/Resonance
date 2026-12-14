@@ -22,3 +22,7 @@
 - Gallery items are a tool's share state (`?s=`) plus a thumbnail
   (`src/shared/gallery.ts`); a tool joins the gallery by being able to make
   a share link.
+- One layout for every tool: suite header, flush 320px panels, a 48px
+  `.tool-toolbar` over the stage, dotted stage, 32px status bar; values in
+  grey mono boxes, underline panel tabs, segmented choices, switches. The
+  full spec is at the top of `public/tools/bridge.css`; new tools follow it.

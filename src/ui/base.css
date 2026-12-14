@@ -423,3 +423,16 @@ textarea {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* ---------- Tool toolbar: the bar over a tool's stage (same in every tool,
+   framed ones match it in public/tools/bridge.css) ---------- */
+.tool-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 12px;
+  background: var(--c-bg-container);
+  border-bottom: 1px solid var(--c-border-secondary);
+}

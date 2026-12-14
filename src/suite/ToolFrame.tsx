@@ -140,11 +140,12 @@ export function ToolFrame({ toolId, title, actions, shareTarget = 'share', pngTa
 
   const right = (
     <>
-      <Button variant="text" iconOnly icon={<IconReset />} tip={`Restart ${title}`} onClick={() => { setLoaded(false); setReloadKey((k) => k + 1); }} className="hide-sm" />
       <Button variant="text" iconOnly icon={<IconStar />} tip="Save to gallery" onClick={saveToGallery} />
       <Button variant="text" iconOnly icon={<IconShare />} tip="Copy share link" onClick={() => press(shareTarget)} />
       <Button icon={<IconDownload />} onClick={() => press(pngTarget)} className="hide-sm">Export PNG</Button>
       <Button iconOnly icon={<IconDownload />} tip="Export PNG" onClick={() => press(pngTarget)} className="show-sm" />
+      <span className="divider-v hide-sm" />
+      <Button variant="text" iconOnly icon={<IconReset />} tip={`Restart ${title}`} onClick={() => { setLoaded(false); setReloadKey((k) => k + 1); }} className="hide-sm" />
     </>
   );
 

@@ -97,6 +97,26 @@
     }, true);
   }
 
+  // slider fill: Resonance sliders show the filled part of the track via
+  // --pct; keep it in step with every range, including values the tool
+  // sets itself (presets, undo, randomize)
+  var syncRange = function (r) {
+    var min = +r.min || 0, max = r.max === '' ? 100 : +r.max, v = +r.value;
+    var pct = max > min ? ((v - min) / (max - min)) * 100 : 0;
+    var val = Math.max(0, Math.min(100, pct)).toFixed(1) + '%';
+    if (r.style.getPropertyValue('--pct') !== val) r.style.setProperty('--pct', val);
+  };
+  var syncAll = function () {
+    if (document.hidden) return;
+    var rs = document.querySelectorAll('input[type=range]');
+    for (var i = 0; i < rs.length; i++) syncRange(rs[i]);
+  };
+  addEventListener('input', function (e) {
+    if (e.target && e.target.type === 'range') syncRange(e.target);
+  }, true);
+  addEventListener('DOMContentLoaded', syncAll);
+  setInterval(syncAll, 400);
+
   // suite shortcuts
   var mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   addEventListener('keydown', function (e) {

@@ -1,26 +1,146 @@
-/* Resonance look for framed tools: their Ant-style variables mapped onto the
-   suite's design tokens (src/ui/tokens.css), so both read as one product.
-   Doubled :root beats the apps' own variable blocks, which load after this. */
+/* ===========================================================================
+   Resonance look for framed tools (Cymatica, Nodal, Fractal Bloom).
+   The tools keep their engines and markup; this sheet gives them the same
+   layout and controls as Sketchbook, so the suite reads as one product.
+
+   THE RESONANCE TOOL LAYOUT (every tool)
+     suite header 52px
+     [ panel 320 ] [ toolbar 48 / stage / status bar 32 ] [ inspector 320 ]
+     - panels are flush, container-coloured, split by 1px hairlines
+     - the stage is a dotted backdrop; the artwork floats on it with a
+       6px radius and a soft shadow
+     - toolbar holds the tool's actions; the main action is the only
+       filled (primary) button
+   CONTROLS
+     - section headers 13px semibold with a chevron, 12px 16px padding
+     - labels 13px; values sit at the right in a grey monospace box
+     - sliders: 4px track, light-blue fill, 12px ringed thumb
+     - panel tabs are underline tabs; two-to-four way choices are a grey
+       segmented control with a raised selection; toggles are switches
+   Variables mirror src/ui/tokens.css. Doubled :root beats the apps' own
+   variable blocks, which load after this sheet.
+   =========================================================================== */
 :root:root {
-  --p: #1677ff; --pH: #4096ff; --bg: #f5f5f5; --card: #ffffff; --hover: #fafafa;
-  --line: #f0f0f0; --bd: #d9d9d9; --tx: rgba(0, 0, 0, 0.88); --tx2: rgba(0, 0, 0, 0.45);
-  --track: rgba(0, 0, 0, 0.06); --fill: #91caff; --tagbg: #e6f4ff; --tagbd: #91caff; --tagtx: #1677ff;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 1px 6px -1px rgba(0, 0, 0, 0.02), 0 2px 4px rgba(0, 0, 0, 0.02);
+  --r-primary: #1677ff; --r-primary-hover: #4096ff; --r-primary-bg: #e6f4ff; --r-primary-border: #91caff;
+  --r-layout: #f5f5f5; --r-container: #ffffff; --r-elevated: #ffffff; --r-stage: #e9e9e9;
+  --r-fill: rgba(0, 0, 0, 0.15); --r-fill-2: rgba(0, 0, 0, 0.06); --r-fill-3: rgba(0, 0, 0, 0.04); --r-fill-4: rgba(0, 0, 0, 0.02);
+  --r-border: #d9d9d9; --r-border-2: #f0f0f0;
+  --r-text: rgba(0, 0, 0, 0.88); --r-text-2: rgba(0, 0, 0, 0.65); --r-text-3: rgba(0, 0, 0, 0.45);
+  --r-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.03), 0 1px 6px -1px rgba(0, 0, 0, 0.02), 0 2px 4px rgba(0, 0, 0, 0.02);
+  --r-shadow-2: 0 6px 16px rgba(0, 0, 0, 0.08), 0 3px 6px -4px rgba(0, 0, 0, 0.12), 0 9px 28px 8px rgba(0, 0, 0, 0.05);
+  --r-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  --r-panel-w: 320px;
+
+  /* Cymatica + Nodal variable names */
+  --p: var(--r-primary); --pH: var(--r-primary-hover); --bg: var(--r-layout); --card: var(--r-container);
+  --hover: var(--r-fill-3); --line: var(--r-border-2); --bd: var(--r-border); --tx: var(--r-text); --tx2: var(--r-text-3);
+  --track: var(--r-fill-2); --fill: var(--r-primary-border); --tagbg: var(--r-primary-bg); --tagbd: var(--r-primary-border);
+  --tagtx: var(--r-primary); --shadow: var(--r-shadow-1);
 }
 :root:root[data-theme='dark'] {
-  --p: #1668dc; --pH: #3c89e8; --bg: #000000; --card: #141414; --hover: #1f1f1f;
-  --line: #303030; --bd: #424242; --tx: rgba(255, 255, 255, 0.85); --tx2: rgba(255, 255, 255, 0.45);
-  --track: rgba(255, 255, 255, 0.12); --fill: #15417e; --tagbg: #111a2c; --tagbd: #15325b; --tagtx: #3c89e8;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 6px -1px rgba(0, 0, 0, 0.2);
+  --r-primary: #1668dc; --r-primary-hover: #3c89e8; --r-primary-bg: #111a2c; --r-primary-border: #15325b;
+  --r-layout: #000000; --r-container: #141414; --r-elevated: #1f1f1f; --r-stage: #0a0a0a;
+  --r-fill: rgba(255, 255, 255, 0.18); --r-fill-2: rgba(255, 255, 255, 0.12); --r-fill-3: rgba(255, 255, 255, 0.08); --r-fill-4: rgba(255, 255, 255, 0.04);
+  --r-border: #424242; --r-border-2: #303030;
+  --r-text: rgba(255, 255, 255, 0.85); --r-text-2: rgba(255, 255, 255, 0.65); --r-text-3: rgba(255, 255, 255, 0.45);
+  --r-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 6px -1px rgba(0, 0, 0, 0.2);
+  --r-shadow-2: 0 6px 16px rgba(0, 0, 0, 0.32), 0 3px 6px -4px rgba(0, 0, 0, 0.48), 0 9px 28px 8px rgba(0, 0, 0, 0.2);
+  --fill: #3c89e8;
 }
 body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 * { scrollbar-width: thin; scrollbar-color: rgba(128, 128, 128, 0.35) transparent; }
-:focus-visible { outline: 2px solid #91caff; outline-offset: 1px; }
+:focus-visible { outline: 2px solid var(--r-primary-border); outline-offset: 1px; }
 
-/* tab strip: the active tab is an underline, never a filled button */
+/* ---- shared pieces ------------------------------------------------------- */
+
+/* stage backdrop: same dotted surface as Sketchbook */
+[data-tool='cymatica'] #stage,
+[data-tool='nodal'] main > .card:first-child,
+[data-tool='fractal-bloom'] #stage {
+  background:
+    radial-gradient(circle at 1px 1px, var(--r-fill-2) 1px, transparent 0) 0 0 / 20px 20px,
+    var(--r-stage) !important;
+}
+
+/* sliders */
+:root[data-tool] input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 20px;
+  margin: 2px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  accent-color: auto;
+  cursor: pointer;
+}
+:root[data-tool] input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--r-primary-border) var(--pct, 0%), var(--r-fill-2) var(--pct, 0%));
+}
+:root[data-tool] input[type='range']:hover::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, var(--r-primary-hover) var(--pct, 0%), var(--r-fill) var(--pct, 0%));
+}
+:root[data-tool] input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--r-elevated);
+  box-shadow: 0 0 0 2px var(--r-primary-border);
+  transition: box-shadow 0.2s, transform 0.2s;
+}
+:root[data-tool] input[type='range']:hover::-webkit-slider-thumb,
+:root[data-tool] input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--r-primary); transform: scale(1.1); }
+:root[data-tool] input[type='range']:focus-visible { outline: none; }
+:root[data-tool] input[type='range']::-moz-range-track { height: 4px; border-radius: 2px; background: var(--r-fill-2); }
+:root[data-tool] input[type='range']::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--r-primary-border); }
+:root[data-tool] input[type='range']::-moz-range-thumb {
+  width: 10px; height: 10px; border: 0; border-radius: 50%;
+  background: var(--r-elevated); box-shadow: 0 0 0 2px var(--r-primary-border);
+}
+
+/* slider values: a grey monospace box at the right of the label */
+[data-tool='cymatica'] label > b,
+[data-tool='nodal'] label > b,
+[data-tool='fractal-bloom'] label > span[id^='v_'],
+[data-tool='fractal-bloom'] #p label > span {
+  float: none;
+  display: inline-block;
+  min-width: 44px;
+  max-width: 55%;
+  height: 20px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--r-fill-3);
+  color: var(--r-text);
+  font: 12px/20px var(--r-mono);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* toggled-on buttons are tinted, not filled; filled blue means "main action" */
+[data-tool='cymatica'] button.active:not(.tab),
+[data-tool='nodal'] button.active:not(.tab) {
+  background: var(--r-primary-bg);
+  border-color: var(--r-primary-border);
+  color: var(--r-primary);
+}
+
+/* panel tabs: underline only */
 .tabs .tab.active,
 .tabs .tab.active:hover { background: none; color: var(--p); }
 
@@ -31,9 +151,207 @@ body {
 [data-tool='nodal'] #png,
 [data-tool='nodal'] #share { display: none !important; }
 
-/* Fractal Bloom: the suite header carries the brand and the theme switch,
-   and the "preview frame" download warning does not apply inside Resonance
-   (files are saved by the suite) */
+/* ---- Cymatica ------------------------------------------------------------ */
+[data-tool='cymatica'] body { background: var(--r-container); }
+[data-tool='cymatica'] #app {
+  grid-template-columns: var(--r-panel-w) minmax(0, 1fr) var(--r-panel-w);
+  gap: 0;
+  padding: 0;
+}
+[data-tool='cymatica'] .dock { border-radius: 0; box-shadow: none; }
+[data-tool='cymatica'] #left { border-right: 1px solid var(--r-border-2); }
+[data-tool='cymatica'] #right { border-left: 1px solid var(--r-border-2); }
+[data-tool='cymatica'] .tabs { min-height: 46px; }
+[data-tool='cymatica'] #center { gap: 0; }
+[data-tool='cymatica'] .toolbar,
+[data-tool='cymatica'] .statusbar { border-radius: 0; box-shadow: none; background: var(--r-container); }
+[data-tool='cymatica'] .toolbar { min-height: 48px; padding: 8px 12px; border-bottom: 1px solid var(--r-border-2); }
+[data-tool='cymatica'] .statusbar {
+  min-height: 32px; padding: 4px 16px; border-top: 1px solid var(--r-border-2);
+  font-size: 12px; color: var(--r-text-3);
+}
+[data-tool='cymatica'] #stage { border-radius: 0; box-shadow: none; padding: 24px; }
+[data-tool='cymatica'] #cvbox canvas { border-radius: 6px; box-shadow: var(--r-shadow-2); }
+[data-tool='cymatica'] details.panel > summary { padding: 12px 16px; font-size: 13px; }
+[data-tool='cymatica'] details.panel > summary::before { color: var(--r-text-3); }
+[data-tool='cymatica'] details.panel > summary:hover { background: var(--r-fill-4); }
+[data-tool='cymatica'] label { align-items: center; gap: 8px; margin: 12px 0 2px; font-size: 13px; color: var(--r-text); }
+[data-tool='cymatica'] .small { color: var(--r-text-3); }
+
+/* ---- Nodal --------------------------------------------------------------- */
+[data-tool='nodal'],
+[data-tool='nodal'] body { height: 100%; overflow: hidden; }
+[data-tool='nodal'] body { background: var(--r-container); }
+[data-tool='nodal'] main {
+  height: 100%;
+  flex-wrap: nowrap;
+  gap: 0;
+  padding: 0;
+  align-items: stretch;
+  justify-content: stretch;
+}
+[data-tool='nodal'] .card { border-radius: 0; box-shadow: none; }
+[data-tool='nodal'] main > .card:first-child {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px 24px 56px;
+}
+[data-tool='nodal'] canvas#c {
+  width: min(100%, calc(100vh - 96px));
+  border-radius: 6px;
+  box-shadow: var(--r-shadow-2);
+}
+[data-tool='nodal'] #hint {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  margin: 0 !important; height: 32px; padding: 0 16px;
+  display: flex; align-items: center;
+  background: var(--r-container); border-top: 1px solid var(--r-border-2);
+  color: var(--r-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+[data-tool='nodal'] #side {
+  flex: none;
+  width: var(--r-panel-w);
+  max-height: none;
+  height: 100%;
+  padding: 12px 16px 24px;
+  border-left: 1px solid var(--r-border-2);
+}
+[data-tool='nodal'] h4 {
+  margin: 16px -16px 0;
+  padding: 12px 16px 0;
+  border-top: 1px solid var(--r-border-2);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--r-text);
+}
+[data-tool='nodal'] h4:first-of-type { border-top: 1px solid var(--r-border-2); margin-top: 16px; padding-top: 12px; }
+[data-tool='nodal'] label { align-items: center; gap: 8px; margin: 12px 0 2px; font-size: 13px; color: var(--r-text); }
+[data-tool='nodal'] #info { background: var(--r-fill-4); border-color: var(--r-border-2); }
+
+/* segmented control (Nodal's plate/box and square/circle choices) */
+[data-tool='nodal'] .seg {
+  margin-top: 8px; padding: 2px; gap: 2px;
+  border-radius: 6px; background: var(--r-fill-2);
+}
+[data-tool='nodal'] .seg button,
+[data-tool='nodal'] .seg button:first-child,
+[data-tool='nodal'] .seg button:last-child {
+  margin: 0; height: 28px; border: 0; border-radius: 4px;
+  background: transparent; color: var(--r-text-2); box-shadow: none;
+}
+[data-tool='nodal'] .seg button:hover { color: var(--r-text); background: var(--r-fill-3); }
+[data-tool='nodal'] .seg button.active,
+[data-tool='nodal'] .seg button.active:hover {
+  background: var(--r-elevated); color: var(--r-text); box-shadow: var(--r-shadow-1);
+}
+
+/* ---- Fractal Bloom ------------------------------------------------------- */
+/* the suite header carries the brand and the theme switch, and the
+   "preview frame" download warning does not apply inside Resonance */
 [data-tool='fractal-bloom'] #top .brand,
 [data-tool='fractal-bloom'] #top label.theme,
-[data-tool='fractal-bloom'] #emb { display: none !important; }
+[data-tool='fractal-bloom'] #emb,
+[data-tool='fractal-bloom'] .ptabs .cmkbtn { display: none !important; }
+
+/* layout: toolbar over the stage only, panels full height */
+[data-tool='fractal-bloom'] body {
+  display: grid;
+  grid-template-columns: var(--r-panel-w) minmax(0, 1fr) var(--r-panel-w);
+  grid-template-rows: 48px minmax(0, 1fr);
+  background: var(--r-container);
+}
+[data-tool='fractal-bloom'] body.noQ { grid-template-columns: var(--r-panel-w) minmax(0, 1fr) 0; }
+[data-tool='fractal-bloom'] .app { display: contents; }
+[data-tool='fractal-bloom'] #p { grid-column: 1; grid-row: 1 / 3; }
+[data-tool='fractal-bloom'] #top { grid-column: 2; grid-row: 1; }
+[data-tool='fractal-bloom'] #stage { grid-column: 2; grid-row: 2; }
+[data-tool='fractal-bloom'] .app > aside:not(#p) { grid-column: 3; grid-row: 1 / 3; }
+[data-tool='fractal-bloom'] #p,
+[data-tool='fractal-bloom'] .app > aside { width: auto; min-height: 0; background: var(--r-container); border-color: var(--r-border-2); }
+[data-tool='fractal-bloom'] #top {
+  height: 48px; padding: 0 12px; gap: 8px; min-width: 0;
+  background: var(--r-container); border-bottom: 1px solid var(--r-border-2);
+}
+[data-tool='fractal-bloom'] #top select { width: 200px; }
+[data-tool='fractal-bloom'] #stage { padding: 24px; }
+[data-tool='fractal-bloom'] canvas#cv { border-radius: 6px; box-shadow: var(--r-shadow-2); }
+
+/* panel tabs: underline tabs, like Cymatica's */
+[data-tool='fractal-bloom'] .ptabs {
+  padding: 0 8px; gap: 0; min-height: 46px;
+  background: var(--r-container); border-bottom: 1px solid var(--r-border-2);
+}
+[data-tool='fractal-bloom'] .ptabs .twrap,
+[data-tool='fractal-bloom'][data-theme] body.dark .ptabs .twrap { background: none; padding: 0; gap: 0; border-radius: 0; }
+[data-tool='fractal-bloom'] .ptabs .tab {
+  flex: 0 0 auto; padding: 12px 16px; border-radius: 0; font-size: 14px; font-weight: 400;
+  color: var(--r-text-3); background: none; box-shadow: none;
+}
+[data-tool='fractal-bloom'] .ptabs .tab:hover { color: var(--r-primary-hover); }
+[data-tool='fractal-bloom'] .ptabs .tab.on { color: var(--r-primary); background: none; box-shadow: none; font-weight: 400; }
+[data-tool='fractal-bloom'] .ptabs .tab.on::after {
+  content: ''; position: absolute; left: 12px; right: 12px; bottom: -1px;
+  height: 2px; border-radius: 1px; background: var(--r-primary);
+}
+
+/* sections, groups, labels */
+[data-tool='fractal-bloom'] .grp {
+  padding: 14px 16px 2px; font-size: 12px; font-weight: 400;
+  letter-spacing: 0; text-transform: none; color: var(--r-text-3);
+}
+[data-tool='fractal-bloom'] .sec { border-color: var(--r-border-2); }
+[data-tool='fractal-bloom'] .sec summary { padding: 12px 16px; font-size: 13px; }
+[data-tool='fractal-bloom'] .sec summary:hover { color: var(--r-text); background: var(--r-fill-4); }
+[data-tool='fractal-bloom'] .sb { padding: 0 16px 12px; }
+[data-tool='fractal-bloom'] #p label,
+[data-tool='fractal-bloom'] aside label {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px;
+  margin-top: 12px; font-size: 13px; line-height: 20px; color: var(--r-text);
+}
+[data-tool='fractal-bloom'] #p label > input[type='range'],
+[data-tool='fractal-bloom'] #p label > select,
+[data-tool='fractal-bloom'] aside label > input[type='range'],
+[data-tool='fractal-bloom'] aside label > select { flex: 1 0 100%; }
+[data-tool='fractal-bloom'] #p label:has(> input[type='checkbox']),
+[data-tool='fractal-bloom'] aside label:has(> input[type='checkbox']) {
+  flex-direction: row-reverse; justify-content: space-between; cursor: pointer;
+}
+[data-tool='fractal-bloom'] .p-foot { background: var(--r-container); border-color: var(--r-border-2); padding: 8px 16px; }
+
+/* switches: Sketchbook size */
+[data-tool='fractal-bloom'] input[type='checkbox'] { width: 28px; height: 16px; border-radius: 8px; background: var(--r-fill); }
+[data-tool='fractal-bloom'] input[type='checkbox']::after { top: 2px; left: 2px; width: 12px; height: 12px; }
+[data-tool='fractal-bloom'] input[type='checkbox']:checked { background: var(--r-primary); }
+[data-tool='fractal-bloom'] input[type='checkbox']:checked::after { left: 14px; }
+
+/* toolbar order matches Sketchbook: main actions first, view toggles last */
+[data-tool='fractal-bloom'] #top .join { margin-left: 0; }
+[data-tool='fractal-bloom'] #qTgl { margin-left: auto; }
+
+/* Fractal Bloom paints its own track fill inline on the input; the suite
+   track (with --pct) replaces it. Its page names repeat the tab names. */
+[data-tool='fractal-bloom'] input[type='range'] { background: transparent !important; }
+[data-tool='fractal-bloom'] .grp { display: none; }
+
+/* ---- narrow windows: panels stack under the stage ------------------------ */
+@media (max-width: 1100px) {
+  [data-tool='cymatica'] #app { grid-template-columns: 1fr; grid-template-rows: auto; grid-auto-rows: auto; flex: none; height: auto; }
+  [data-tool='cymatica'] #center { min-height: max-content; }
+  [data-tool='cymatica'] #stage { flex: none; padding: 12px; }
+}
+@media (max-width: 900px) {
+  [data-tool='nodal'],
+  [data-tool='nodal'] body { height: auto; overflow: auto; }
+  [data-tool='nodal'] main { flex-direction: column; height: auto; }
+  [data-tool='nodal'] main > .card:first-child { min-height: 60vh; }
+  [data-tool='nodal'] #side { width: 100%; height: auto; border-left: 0; border-top: 1px solid var(--r-border-2); }
+  [data-tool='fractal-bloom'] body { display: flex; flex-direction: column; overflow: auto; height: auto; }
+  [data-tool='fractal-bloom'] .app { display: flex; flex-direction: column; }
+  [data-tool='fractal-bloom'] #stage { min-height: 60vh; order: -1; }
+  [data-tool='fractal-bloom'] #top { flex-wrap: wrap; height: auto; padding: 8px 12px; }
+}

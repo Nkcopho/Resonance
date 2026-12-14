@@ -39,6 +39,10 @@
 .sk-inspector-head { display: flex; align-items: flex-start; justify-content: space-between; padding: 14px 16px 12px; border-bottom: 1px solid var(--c-border-secondary); }
 .sk-inspector-title { font-weight: 600; font-size: 15px; }
 
+/* ---------- stage column: toolbar over the stage ---------- */
+.sk-center { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sk-center > .sk-stage { flex: 1; min-height: 0; }
+
 /* ---------- stage ---------- */
 .sk-stage {
   position: relative;

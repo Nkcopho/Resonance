@@ -355,12 +355,12 @@ export default function SketchApp() {
         onClick={() => setPlaying((p) => !p)}
         disabled={capturing}
       />
-      <Button variant="text" iconOnly icon={<IconStep />} tip="Step one frame (Z)" onClick={step} disabled={capturing || playing} className="hide-sm" />
-      <Button variant="text" iconOnly icon={<IconReset />} tip="Restart, same seed" onClick={restart} disabled={capturing} className="hide-sm" />
-      <Button variant="text" icon={<IconDice />} tip="New seed (R)" onClick={randomize} disabled={capturing} className="hide-sm">
+      <Button iconOnly icon={<IconStep />} tip="Step one frame (Z)" onClick={step} disabled={capturing || playing} className="hide-sm" />
+      <Button iconOnly icon={<IconReset />} tip="Restart, same seed" onClick={restart} disabled={capturing} className="hide-sm" />
+      <Button icon={<IconDice />} tip="New seed (R)" onClick={randomize} disabled={capturing} className="hide-sm">
         New seed
       </Button>
-      <Button variant="text" iconOnly icon={<IconDice />} tip="New seed (R)" onClick={randomize} disabled={capturing} className="show-sm" />
+      <Button iconOnly icon={<IconDice />} tip="New seed (R)" onClick={randomize} disabled={capturing} className="show-sm" />
     </>
   );
 
@@ -378,7 +378,7 @@ export default function SketchApp() {
 
   return (
     <div className={`sketch${leftOpen ? ' left-open' : ''}${rightOpen ? ' right-open' : ''}`}>
-      <SuiteHeader toolId={TOOL_ID} right={headerRight}>{transport}</SuiteHeader>
+      <SuiteHeader toolId={TOOL_ID} right={headerRight} />
       <div className="sketch-body">
         {/* ---------- generator browser ---------- */}
         <aside className="sk-sider sk-left" aria-label="Generators" hidden={!leftOpen}>
@@ -419,6 +419,8 @@ export default function SketchApp() {
         </aside>
 
         {/* ---------- stage ---------- */}
+        <div className="sk-center">
+        <div className="tool-toolbar" role="toolbar" aria-label="Playback">{transport}</div>
         <main className="sk-stage" ref={stageRef}>
           <div className={`sk-host${alphaBg ? ' alpha' : ''}`} ref={hostRef} />
           {capture ? (
@@ -441,6 +443,7 @@ export default function SketchApp() {
             </span>
           </footer>
         </main>
+        </div>
 
         {/* ---------- inspector ---------- */}
         <aside className="sk-sider sk-right" aria-label="Inspector" hidden={!rightOpen}>
