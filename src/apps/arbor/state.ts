@@ -12,6 +12,7 @@ import { clamp, mergeKnown } from '../../shared/share';
 import { rng } from '../../shared/random';
 
 export type Mode = 'lsystem' | 'grow';
+export type Blossom = 'dot' | 'leaf' | 'star' | 'ring';
 export type Crown = 'round' | 'wide' | 'column' | 'heart' | 'fill' | 'roots';
 
 export interface LSys {
@@ -27,6 +28,10 @@ export interface LSys {
   jitter: number;
   /** branches bend up (+) or down (−) a little at every step */
   tropism: number;
+  /** left turns wider (+) or right turns wider (−) */
+  asym: number;
+  /** random change in every step's length, 0..1 */
+  lenJitter: number;
 }
 
 export interface Grow {
@@ -39,6 +44,14 @@ export interface Grow {
   kill: number;
   step: number;
   trunks: number;
+  /** crown size, 1 = the full frame */
+  size: number;
+  /** pull toward the light (or down, for roots) */
+  bias: number;
+  /** random wobble on every new branch */
+  wobble: number;
+  /** how wide a tip looks for leaves, degrees either side */
+  cone: number;
 }
 
 export interface Settings {
@@ -56,13 +69,21 @@ export interface Settings {
   blossom: number;
   /** wind sway, screen only */
   sway: number;
+  blossomSize: number;
+  blossomShape: Blossom;
+  /** L-system: copies turned round the start point */
+  copies: number;
+  /** L-system: add a mirror image of every copy */
+  mirror: boolean;
+  /** grow animation speed, screen only */
+  speed: number;
   preset: string;
 }
 
 export const DEFAULTS: Settings = {
   mode: 'lsystem',
-  l: { axiom: 'X', rules: 'X=F+[[X]-X]-F[-FX]+X\nF=FF', angle: 25, iterations: 6, heading: -90, decay: 1, jitter: 0, tropism: 0 },
-  g: { crown: 'round', leaves: 900, reach: 300, kill: 16, step: 9, trunks: 1 },
+  l: { axiom: 'X', rules: 'X=F+[[X]-X]-F[-FX]+X\nF=FF', angle: 25, iterations: 6, heading: -90, decay: 1, jitter: 0, tropism: 0, asym: 0, lenJitter: 0 },
+  g: { crown: 'round', leaves: 900, reach: 300, kill: 16, step: 9, trunks: 1, size: 1, bias: 0.22, wobble: 0.35, cone: 70 },
   seed: 1215,
   pal: 'paper',
   weight: 1.2,
@@ -70,12 +91,17 @@ export const DEFAULTS: Settings = {
   gradient: 0.4,
   blossom: 0,
   sway: 0,
+  blossomSize: 1,
+  blossomShape: 'dot',
+  copies: 1,
+  mirror: false,
+  speed: 1,
   preset: 'plant',
 };
 
 export interface Preset { id: string; name: string; blurb: string; group: 'Curves' | 'Plants' | 'Grown'; s: Partial<Omit<Settings, 'l' | 'g'>> & { l?: Partial<LSys>; g?: Partial<Grow> } }
 
-const L = (axiom: string, rules: string, angle: number, iterations: number, more: Partial<LSys> = {}): LSys => ({ axiom, rules, angle, iterations, heading: 0, decay: 1, jitter: 0, tropism: 0, ...more });
+const L = (axiom: string, rules: string, angle: number, iterations: number, more: Partial<LSys> = {}): LSys => ({ axiom, rules, angle, iterations, heading: 0, decay: 1, jitter: 0, tropism: 0, asym: 0, lenJitter: 0, ...more });
 
 export const PRESETS: Preset[] = [
   { id: 'koch', name: 'Koch curve', blurb: 'Square bumps on bumps', group: 'Curves', s: { mode: 'lsystem', l: L('F', 'F=F+F-F-F+F', 90, 4), taper: 0, blossom: 0 } },
@@ -96,11 +122,14 @@ export const PRESETS: Preset[] = [
   { id: 'poplar', name: 'Poplar', blurb: 'Tall and narrow', group: 'Grown', s: { mode: 'grow', g: { crown: 'column', leaves: 800, reach: 220, kill: 14, step: 8, trunks: 1 }, taper: 0.8, blossom: 0 } },
   { id: 'heart', name: 'Heartwood', blurb: 'Two trunks grow into a heart', group: 'Grown', s: { mode: 'grow', g: { crown: 'heart', leaves: 1200, reach: 260, kill: 14, step: 8, trunks: 2 }, taper: 0.8, blossom: 0.6 } },
   { id: 'roots', name: 'Roots', blurb: 'Grown downward into soil', group: 'Grown', s: { mode: 'grow', g: { crown: 'roots', leaves: 1400, reach: 260, kill: 12, step: 7, trunks: 1 }, taper: 0.85, blossom: 0 } },
+  { id: 'mandala', name: 'Mandala', blurb: 'Six copies of one fern', group: 'Curves', s: { mode: 'lsystem', l: L('X', 'X=F+[[X]-X]-F[-FX]+X\nF=FF', 25, 4, { heading: -90 }), copies: 6, mirror: true, taper: 0.3, blossom: 0.5, blossomShape: 'star' } },
+  { id: 'rowan', name: 'Rowan', blurb: 'Forking boughs full of leaves', group: 'Plants', s: { mode: 'lsystem', l: L('X', 'X=F[+X][-X]FX\nF=FF', 22, 6, { heading: -90, tropism: -0.3, asym: 0.15, lenJitter: 0.25, jitter: 5 }), taper: 0.6, blossom: 0.6, blossomShape: 'leaf', blossomSize: 1.6, sway: 0.5 } },
   { id: 'coral', name: 'Coral', blurb: 'Five stems fill a block', group: 'Grown', s: { mode: 'grow', g: { crown: 'fill', leaves: 2200, reach: 160, kill: 10, step: 6, trunks: 5 }, taper: 0.7, blossom: 0.2 } },
 ];
 
 const MODES: Mode[] = ['lsystem', 'grow'];
 const CROWNS: Crown[] = ['round', 'wide', 'column', 'heart', 'fill', 'roots'];
+const BLOSSOMS: Blossom[] = ['dot', 'leaf', 'star', 'ring'];
 
 export function sanitize(v: unknown): Settings {
   const s = mergeKnown(DEFAULTS, v);
@@ -114,6 +143,16 @@ export function sanitize(v: unknown): Settings {
   s.l.decay = clamp(s.l.decay, 0.4, 1.2);
   s.l.jitter = clamp(s.l.jitter, 0, 45);
   s.l.tropism = clamp(s.l.tropism, -1, 1);
+  s.l.asym = clamp(s.l.asym, -0.9, 0.9);
+  s.l.lenJitter = clamp(s.l.lenJitter, 0, 1);
+  s.g.size = clamp(s.g.size, 0.3, 1.2);
+  s.g.bias = clamp(s.g.bias, -1, 1);
+  s.g.wobble = clamp(s.g.wobble, 0, 1.5);
+  s.g.cone = clamp(s.g.cone, 15, 180);
+  if (!BLOSSOMS.includes(s.blossomShape)) s.blossomShape = 'dot';
+  s.blossomSize = clamp(s.blossomSize, 0.2, 4);
+  s.copies = Math.round(clamp(s.copies, 1, 12));
+  s.speed = clamp(s.speed, 0.1, 5);
   s.g.leaves = Math.round(clamp(s.g.leaves, 50, 4000));
   s.g.reach = clamp(s.g.reach, 20, 400);
   s.g.kill = clamp(s.g.kill, 2, 60);
@@ -133,6 +172,7 @@ export function applyPreset(cur: Settings, p: Preset): Settings {
     pal: cur.pal,
     weight: cur.weight,
     gradient: cur.gradient,
+    speed: cur.speed,
     seed: cur.seed,
     ...p.s,
     l: { ...DEFAULTS.l, ...(p.s.l ?? {}) },
@@ -230,7 +270,8 @@ export function turtle(word: string, l: LSys, seed: number, time = 0, sway = 0):
         ang = a;
       }
       if (sway) ang += Math.sin(time * 1.3 + lvl * 0.9 + x * 0.002) * sway * 0.05 * lvl;
-      const nx = x + Math.cos(ang) * len, ny = y + Math.sin(ang) * len;
+      const step = l.lenJitter ? len * Math.max(0.05, 1 + (r() - 0.5) * 2 * l.lenJitter) : len;
+      const nx = x + Math.cos(ang) * step, ny = y + Math.sin(ang) * step;
       if (ch !== 'f') {
         const k = n * 5;
         segs[k] = x; segs[k + 1] = y; segs[k + 2] = nx; segs[k + 3] = ny; segs[k + 4] = lvl;
@@ -240,7 +281,7 @@ export function turtle(word: string, l: LSys, seed: number, time = 0, sway = 0):
       x = nx; y = ny;
     } else if (ch === '+' || ch === '-') {
       const j = jit ? (r() - 0.5) * 2 * jit : 0;
-      a += (ch === '+' ? turn : -turn) + j;
+      a += (ch === '+' ? turn * (1 + l.asym) : -turn * (1 - l.asym)) + j;
     } else if (ch === '|') {
       a += Math.PI;
     } else if (ch === '[') {
@@ -259,4 +300,26 @@ export function turtle(word: string, l: LSys, seed: number, time = 0, sway = 0):
   }
   if (n) tips.push(x, y, lvl);
   return { segs, n, levels, tips };
+}
+
+/** radial copies (and mirror images) of a drawing, turned round its start point */
+export function replicate(d: Drawing, copies: number, mirror: boolean): Drawing {
+  if (copies <= 1 && !mirror) return d;
+  const variants: [number, boolean][] = [];
+  for (let k = 0; k < copies; k++) { variants.push([(k / copies) * Math.PI * 2, false]); if (mirror) variants.push([(k / copies) * Math.PI * 2, true]); }
+  const segs = new Float32Array(d.n * 5 * variants.length);
+  const tips: number[] = [];
+  let n = 0;
+  for (const [a, flip] of variants) {
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const tf = (x: number, y: number): [number, number] => { const fx = flip ? -x : x; return [fx * ca - y * sa, fx * sa + y * ca]; };
+    for (let i = 0; i < d.n; i++) {
+      const q = i * 5, o = n * 5;
+      const [x1, y1] = tf(d.segs[q], d.segs[q + 1]), [x2, y2] = tf(d.segs[q + 2], d.segs[q + 3]);
+      segs[o] = x1; segs[o + 1] = y1; segs[o + 2] = x2; segs[o + 3] = y2; segs[o + 4] = d.segs[q + 4];
+      n++;
+    }
+    for (let i = 0; i < d.tips.length; i += 3) { const [x, y] = tf(d.tips[i], d.tips[i + 1]); tips.push(x, y, d.tips[i + 2]); }
+  }
+  return { segs, n, levels: d.levels, tips };
 }

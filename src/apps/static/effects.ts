@@ -71,14 +71,16 @@ const sort: EffectDef = {
     { key: 'key', label: 'Sort by', type: 'seg', options: [{ value: 'light', label: 'Light' }, { value: 'hue', label: 'Hue' }] },
     { key: 'lo', label: 'From', type: 'range', min: 0, max: 1, step: 0.01, hint: 'Only pixels between these two brightnesses are sorted.', fmt: pct },
     { key: 'hi', label: 'To', type: 'range', min: 0, max: 1, step: 0.01, fmt: pct },
+    { key: 'max', label: 'Longest run', type: 'range', min: 0.01, max: 1, step: 0.01, fmt: pct, hint: 'Breaks long runs into pieces this long (share of the row), so the sort looks streaky rather than smeared.' },
     { key: 'reverse', label: 'Reverse', type: 'bool' },
   ],
-  defaults: { dir: 'h', key: 'light', lo: 0.25, hi: 0.85, reverse: false },
+  defaults: { dir: 'h', key: 'light', lo: 0.25, hi: 0.85, max: 1, reverse: false },
   apply(img, p) {
     const { d, w, h } = img;
     const vert = p.dir === 'v';
     const lo = n(p, 'lo') * 255, hi = n(p, 'hi') * 255, rev = !!p.reverse, byHue = p.key === 'hue';
     const lines = vert ? w : h, len = vert ? h : w;
+    const maxRun = Math.max(2, Math.round((p.max === undefined ? 1 : n(p, 'max')) * len));
     const idx = (line: number, k: number) => (vert ? k * w + line : line * w + k) * 4;
     const keys = new Uint32Array(len);
     const tmp = new Uint8ClampedArray(len * 4);
@@ -87,7 +89,7 @@ const sort: EffectDef = {
       while (k < len) {
         while (k < len) { const l = lum(d, idx(line, k)); if (l >= lo && l <= hi) break; k++; }
         const start = k;
-        while (k < len) { const l = lum(d, idx(line, k)); if (l < lo || l > hi) break; k++; }
+        while (k < len && k - start < maxRun) { const l = lum(d, idx(line, k)); if (l < lo || l > hi) break; k++; }
         const run = k - start;
         if (run < 2) continue;
         for (let j = 0; j < run; j++) {
@@ -164,17 +166,20 @@ const wave: EffectDef = {
   params: [
     { key: 'amp', label: 'Amplitude', type: 'range', min: 0, max: 0.2, step: 0.001, fmt: pct },
     { key: 'freq', label: 'Waves', type: 'range', min: 0.5, max: 40, step: 0.1 },
+    { key: 'dir', label: 'Ripple', type: 'seg', options: [{ value: 'h', label: 'Rows' }, { value: 'v', label: 'Columns' }, { value: 'both', label: 'Both' }] },
   ],
-  defaults: { amp: 0.02, freq: 6 },
+  defaults: { amp: 0.02, freq: 6, dir: 'h' },
   apply(img, p, c) {
     const { d, w, h } = img;
     const src = d.slice();
-    const amp = n(p, 'amp') * w, f = n(p, 'freq'), ph = c.tick * 0.35;
+    const amp = n(p, 'amp') * Math.max(w, h), f = n(p, 'freq'), ph = c.tick * 0.35;
+    const rows = p.dir !== 'v', cols = p.dir === 'v' || p.dir === 'both';
     for (let y = 0; y < h; y++) {
-      const off = Math.round(amp * Math.sin((y / h) * f * Math.PI * 2 + ph));
+      const offX = rows ? Math.round(amp * Math.sin((y / h) * f * Math.PI * 2 + ph)) : 0;
       for (let x = 0; x < w; x++) {
-        const sx = Math.min(w - 1, Math.max(0, x - off));
-        const i = (y * w + x) * 4, j = (y * w + sx) * 4;
+        const offY = cols ? Math.round(amp * Math.sin((x / w) * f * Math.PI * 2 + ph * 1.3)) : 0;
+        const sx = Math.min(w - 1, Math.max(0, x - offX)), sy = Math.min(h - 1, Math.max(0, y - offY));
+        const i = (y * w + x) * 4, j = (sy * w + sx) * 4;
         d[i] = src[j]; d[i + 1] = src[j + 1]; d[i + 2] = src[j + 2];
       }
     }
@@ -293,9 +298,10 @@ const halftone: EffectDef = {
   params: [
     { key: 'cell', label: 'Screen', type: 'range', min: 3, max: 40, step: 0.5, fmt: (v) => `${v} px` },
     { key: 'angle', label: 'Angle', type: 'range', min: 0, max: 90, step: 1, fmt: (v) => `${v}°` },
-    { key: 'colour', label: 'Dots', type: 'seg', options: [{ value: 'ink', label: 'Ink' }, { value: 'photo', label: 'Photo colour' }] },
+    { key: 'shape', label: 'Shape', type: 'seg', options: [{ value: 'dot', label: 'Dots' }, { value: 'square', label: 'Squares' }, { value: 'line', label: 'Lines' }] },
+    { key: 'colour', label: 'Colour', type: 'seg', options: [{ value: 'ink', label: 'Ink' }, { value: 'photo', label: 'Photo colour' }] },
   ],
-  defaults: { cell: 8, angle: 45, colour: 'ink' },
+  defaults: { cell: 8, angle: 45, shape: 'dot', colour: 'ink' },
   apply(img, p, c) {
     const { d, w, h } = img;
     const pal = getPalette(c.pal);
@@ -311,8 +317,10 @@ const halftone: EffectDef = {
       const sx = Math.min(w - 1, Math.max(0, Math.round(cu * ca - cv * sa))), sy = Math.min(h - 1, Math.max(0, Math.round(cu * sa + cv * ca)));
       const j = (sy * w + sx) * 4;
       const dark = 1 - lum(src, j) / 255;
-      const r = Math.sqrt(dark) * cell * 0.62;
-      const on = (u - cu) ** 2 + (v - cv) ** 2 < r * r;
+      const shape = p.shape ?? 'dot';
+      const on = shape === 'line' ? Math.abs(v - cv) < dark * cell * 0.5
+        : shape === 'square' ? Math.max(Math.abs(u - cu), Math.abs(v - cv)) < Math.sqrt(dark) * cell * 0.5
+          : (u - cu) ** 2 + (v - cv) ** 2 < (Math.sqrt(dark) * cell * 0.62) ** 2;
       const i = (y * w + x) * 4;
       const col = on ? (photo ? [src[j], src[j + 1], src[j + 2]] : ink) : bg;
       d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2];
@@ -326,15 +334,20 @@ const scanlines: EffectDef = {
   params: [
     { key: 'gap', label: 'Every', type: 'range', min: 2, max: 12, step: 1, fmt: (v) => `${v} px` },
     { key: 'strength', label: 'Strength', type: 'range', min: 0, max: 1, step: 0.01, fmt: pct },
+    { key: 'dir', label: 'Lines', type: 'seg', options: [{ value: 'h', label: 'Across' }, { value: 'v', label: 'Down' }, { value: 'grid', label: 'Grid' }] },
   ],
-  defaults: { gap: 3, strength: 0.4 },
+  defaults: { gap: 3, strength: 0.4, dir: 'h' },
   apply(img, p, c) {
     const { d, w, h } = img;
     const gap = Math.max(2, Math.round(n(p, 'gap') * c.scale)), k = 1 - n(p, 'strength');
     const thick = Math.max(1, Math.round(gap / 3));
+    const across = p.dir !== 'v', down = p.dir === 'v' || p.dir === 'grid';
     for (let y = 0; y < h; y++) {
-      if (y % gap >= thick) continue;
-      for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; d[i] *= k; d[i + 1] *= k; d[i + 2] *= k; }
+      const row = across && y % gap < thick;
+      for (let x = 0; x < w; x++) {
+        if (!row && !(down && x % gap < thick)) continue;
+        const i = (y * w + x) * 4; d[i] *= k; d[i + 1] *= k; d[i + 2] *= k;
+      }
     }
     return img;
   },
@@ -344,19 +357,191 @@ const grain: EffectDef = {
   kind: 'grain', name: 'Grain', blurb: 'Film noise', random: true,
   params: [
     { key: 'amount', label: 'Amount', type: 'range', min: 0, max: 0.6, step: 0.01, fmt: pct },
+    { key: 'size', label: 'Grain size', type: 'range', min: 1, max: 8, step: 1, fmt: (v) => `${v} px` },
     { key: 'mono', label: 'Mono', type: 'bool' },
   ],
-  defaults: { amount: 0.1, mono: true },
+  defaults: { amount: 0.1, size: 1, mono: true },
   apply(img, p, c) {
-    const d = img.d, a = n(p, 'amount') * 255, mono = !!p.mono;
+    const { d, w, h } = img, a = n(p, 'amount') * 255, mono = !!p.mono;
+    const g = Math.max(1, Math.round((n(p, 'size') || 1) * c.scale));
     const r = rng(c.seed * 7 + c.tick * 131 + 1);
-    for (let i = 0; i < d.length; i += 4) {
-      if (mono) { const v = (r() - 0.5) * 2 * a; d[i] += v; d[i + 1] += v; d[i + 2] += v; }
-      else { d[i] += (r() - 0.5) * 2 * a; d[i + 1] += (r() - 0.5) * 2 * a; d[i + 2] += (r() - 0.5) * 2 * a; }
+    const GW = Math.ceil(w / g), GH = Math.ceil(h / g);
+    const noise = new Float32Array(GW * GH * 3);
+    for (let i = 0; i < noise.length; i += 3) {
+      if (mono) { const v = (r() - 0.5) * 2 * a; noise[i] = v; noise[i + 1] = v; noise[i + 2] = v; }
+      else { noise[i] = (r() - 0.5) * 2 * a; noise[i + 1] = (r() - 0.5) * 2 * a; noise[i + 2] = (r() - 0.5) * 2 * a; }
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, q = (Math.floor(y / g) * GW + Math.floor(x / g)) * 3;
+      d[i] += noise[q]; d[i + 1] += noise[q + 1]; d[i + 2] += noise[q + 2];
     }
     return img;
   },
 };
 
-export const EFFECTS: EffectDef[] = [sort, slices, shift, wave, dither, halftone, pixelate, posterize, scanlines, grain, adjust];
+/** three passes of a box blur on one float channel, in place */
+function blur(ch: Float32Array, w: number, h: number, r: number) {
+  if (r < 1) return;
+  const tmp = new Float32Array(Math.max(w, h));
+  for (let pass = 0; pass < 3; pass++) {
+    for (let y = 0; y < h; y++) {
+      let acc = 0;
+      const o = y * w;
+      for (let x = -r; x <= r; x++) acc += ch[o + Math.min(w - 1, Math.max(0, x))];
+      for (let x = 0; x < w; x++) {
+        tmp[x] = acc / (2 * r + 1);
+        acc += ch[o + Math.min(w - 1, x + r + 1)] - ch[o + Math.max(0, x - r)];
+      }
+      ch.set(tmp.subarray(0, w), o);
+    }
+    for (let x = 0; x < w; x++) {
+      let acc = 0;
+      for (let y = -r; y <= r; y++) acc += ch[Math.min(h - 1, Math.max(0, y)) * w + x];
+      for (let y = 0; y < h; y++) {
+        tmp[y] = acc / (2 * r + 1);
+        acc += ch[Math.min(h - 1, y + r + 1) * w + x] - ch[Math.max(0, y - r) * w + x];
+      }
+      for (let y = 0; y < h; y++) ch[y * w + x] = tmp[y];
+    }
+  }
+}
+
+const glow: EffectDef = {
+  kind: 'glow', name: 'Glow', blurb: 'Bright parts bloom',
+  params: [
+    { key: 'threshold', label: 'From', type: 'range', min: 0, max: 1, step: 0.01, fmt: pct, hint: 'Only pixels brighter than this glow.' },
+    { key: 'radius', label: 'Radius', type: 'range', min: 1, max: 60, step: 1, fmt: (v) => `${v} px` },
+    { key: 'strength', label: 'Strength', type: 'range', min: 0, max: 3, step: 0.01 },
+  ],
+  defaults: { threshold: 0.6, radius: 14, strength: 1 },
+  apply(img, p, c) {
+    const { d, w, h } = img;
+    // blur a quarter-size copy: same look, sixteen times less work
+    const k = 4, W = Math.ceil(w / k), H = Math.ceil(h / k);
+    const th = n(p, 'threshold') * 255;
+    const ch = [new Float32Array(W * H), new Float32Array(W * H), new Float32Array(W * H)];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = (Math.min(h - 1, y * k) * w + Math.min(w - 1, x * k)) * 4;
+      const l = lum(d, i);
+      const f = l > th ? (l - th) / Math.max(1, 255 - th) : 0;
+      ch[0][y * W + x] = d[i] * f; ch[1][y * W + x] = d[i + 1] * f; ch[2][y * W + x] = d[i + 2] * f;
+    }
+    const r = Math.max(1, Math.round((n(p, 'radius') * c.scale) / k));
+    ch.forEach((q) => blur(q, W, H, r));
+    const st = n(p, 'strength');
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, q = Math.min(H - 1, Math.floor(y / k)) * W + Math.min(W - 1, Math.floor(x / k));
+      // screen blend
+      for (let j = 0; j < 3; j++) { const a = d[i + j], b = Math.min(255, ch[j][q] * st); d[i + j] = 255 - ((255 - a) * (255 - b)) / 255; }
+    }
+    return img;
+  },
+};
+
+const vignette: EffectDef = {
+  kind: 'vignette', name: 'Vignette', blurb: 'Darker towards the corners',
+  params: [
+    { key: 'amount', label: 'Amount', type: 'range', min: 0, max: 1, step: 0.01, fmt: pct },
+    { key: 'size', label: 'Clear centre', type: 'range', min: 0, max: 1, step: 0.01, fmt: pct },
+    { key: 'colour', label: 'Towards', type: 'seg', options: [{ value: 'black', label: 'Black' }, { value: 'bg', label: 'Paper' }, { value: 'ink', label: 'Ink' }] },
+  ],
+  defaults: { amount: 0.6, size: 0.35, colour: 'black' },
+  apply(img, p, c) {
+    const { d, w, h } = img;
+    const pal = getPalette(c.pal);
+    const to = p.colour === 'bg' ? hexRgb(pal.bg) : p.colour === 'ink' ? hexRgb(pal.ink) : [0, 0, 0];
+    const a = n(p, 'amount'), inner = n(p, 'size');
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const dx = (x / w - 0.5) * 2, dy = (y / h - 0.5) * 2;
+      const r = Math.hypot(dx, dy) / Math.SQRT2;
+      const t = Math.min(1, Math.max(0, (r - inner) / Math.max(0.01, 1 - inner)));
+      const f = a * t * t * (3 - 2 * t);
+      const i = (y * w + x) * 4;
+      d[i] += (to[0] - d[i]) * f; d[i + 1] += (to[1] - d[i + 1]) * f; d[i + 2] += (to[2] - d[i + 2]) * f;
+    }
+    return img;
+  },
+};
+
+const mirror: EffectDef = {
+  kind: 'mirror', name: 'Mirror', blurb: 'Fold the picture onto itself',
+  params: [
+    { key: 'mode', label: 'Fold', type: 'seg', options: [{ value: 'lr', label: 'Sideways' }, { value: 'tb', label: 'Up-down' }, { value: 'quad', label: 'Four ways' }] },
+    { key: 'flip', label: 'Keep the other half', type: 'bool' },
+  ],
+  defaults: { mode: 'lr', flip: false },
+  apply(img, p) {
+    const { d, w, h } = img;
+    const src = d.slice();
+    const lr = p.mode !== 'tb', tb = p.mode !== 'lr', flip = !!p.flip;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let sx = x, sy = y;
+      if (lr && (flip ? x < w / 2 : x >= w / 2)) sx = w - 1 - x;
+      if (tb && (flip ? y < h / 2 : y >= h / 2)) sy = h - 1 - y;
+      const i = (y * w + x) * 4, j = (sy * w + sx) * 4;
+      d[i] = src[j]; d[i + 1] = src[j + 1]; d[i + 2] = src[j + 2];
+    }
+    return img;
+  },
+};
+
+const edges: EffectDef = {
+  kind: 'edges', name: 'Edges', blurb: 'Outlines, like an ink drawing',
+  params: [
+    { key: 'strength', label: 'Strength', type: 'range', min: 0.2, max: 6, step: 0.05 },
+    { key: 'style', label: 'Style', type: 'seg', options: [{ value: 'ink', label: 'Ink' }, { value: 'neon', label: 'Neon' }, { value: 'over', label: 'Over photo' }] },
+  ],
+  defaults: { strength: 2, style: 'ink' },
+  apply(img, p, c) {
+    const { d, w, h } = img;
+    const pal = getPalette(c.pal);
+    const bg = hexRgb(pal.bg), ink = hexRgb(pal.ink);
+    const L = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) L[i] = lum(d, i * 4);
+    const st = n(p, 'strength') / 255;
+    const at = (x: number, y: number) => L[Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))];
+    const src = d.slice();
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const gx = at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x - 1, y) - at(x - 1, y + 1);
+      const gy = at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x, y - 1) - at(x + 1, y - 1);
+      const e = Math.min(1, Math.hypot(gx, gy) * st * 0.25);
+      const i = (y * w + x) * 4;
+      if (p.style === 'neon') { d[i] = src[i] * e; d[i + 1] = src[i + 1] * e; d[i + 2] = src[i + 2] * e; }
+      else if (p.style === 'over') { d[i] = src[i] + (ink[0] - src[i]) * e; d[i + 1] = src[i + 1] + (ink[1] - src[i + 1]) * e; d[i + 2] = src[i + 2] + (ink[2] - src[i + 2]) * e; }
+      else { d[i] = bg[0] + (ink[0] - bg[0]) * e; d[i + 1] = bg[1] + (ink[1] - bg[1]) * e; d[i + 2] = bg[2] + (ink[2] - bg[2]) * e; }
+    }
+    return img;
+  },
+};
+
+const gradmap: EffectDef = {
+  kind: 'gradmap', name: 'Gradient map', blurb: 'Tones mapped to the palette',
+  params: [
+    { key: 'order', label: 'Map', type: 'seg', options: [{ value: 'iba', label: 'Three inks' }, { value: 'ib', label: 'Two inks' }, { value: 'abi', label: 'Inverted' }] },
+    { key: 'balance', label: 'Midpoint', type: 'range', min: 0.1, max: 0.9, step: 0.01, fmt: pct },
+  ],
+  defaults: { order: 'iba', balance: 0.5 },
+  apply(img, p, c) {
+    const d = img.d;
+    const pal = getPalette(c.pal);
+    const ink = hexRgb(pal.ink), bg = hexRgb(pal.bg), acc = hexRgb(pal.accent);
+    const stops = p.order === 'ib' ? [ink, bg] : p.order === 'abi' ? [acc, bg, ink] : [ink, acc, bg];
+    const mid = n(p, 'balance');
+    // a 256-entry lookup table
+    const lut = new Uint8ClampedArray(256 * 3);
+    for (let v = 0; v < 256; v++) {
+      let t = v / 255;
+      t = t < mid ? (t / mid) * 0.5 : 0.5 + ((t - mid) / (1 - mid)) * 0.5;
+      const f = t * (stops.length - 1), k = Math.min(stops.length - 2, Math.floor(f)), u = f - k;
+      for (let j = 0; j < 3; j++) lut[v * 3 + j] = stops[k][j] + (stops[k + 1][j] - stops[k][j]) * u;
+    }
+    for (let i = 0; i < d.length; i += 4) {
+      const v = Math.min(255, Math.max(0, Math.round(lum(d, i)))) * 3;
+      d[i] = lut[v]; d[i + 1] = lut[v + 1]; d[i + 2] = lut[v + 2];
+    }
+    return img;
+  },
+};
+
+export const EFFECTS: EffectDef[] = [sort, slices, shift, wave, mirror, dither, halftone, gradmap, edges, glow, pixelate, posterize, scanlines, grain, vignette, adjust];
 export const getEffect = (kind: string) => EFFECTS.find((e) => e.kind === kind);

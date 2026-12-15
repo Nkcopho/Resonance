@@ -73,6 +73,7 @@ export function createEngine(host: HTMLElement): GlyphEngine {
   let WH = 600, MH = 300;
   let cov = new Float32Array(0);
   let sdf = new Float32Array(0); // world units, negative inside the letters
+  let edges: Path[] = [];
   let maskKey = '', artKey = '';
   let art: Art = { paths: [], dots: [] };
   let raf = 0, dirty = true;
@@ -105,14 +106,15 @@ export function createEngine(host: HTMLElement): GlyphEngine {
     set(100);
     const widest = Math.max(...lines.map((l) => g.measureText(l).width), 1);
     const blockH = 100 * (1 + (lines.length - 1) * s.leading);
-    const k = Math.min((MW * 0.88) / widest, (MH * 0.74) / blockH);
+    const k = Math.min((MW * 0.88) / widest, (MH * 0.74) / blockH) * s.scale;
     const px = 100 * k;
     set(px);
     g.fillStyle = '#000';
-    g.textAlign = 'center';
+    g.textAlign = s.align;
     g.textBaseline = 'middle';
     const top = MH / 2 - (px * s.leading * (lines.length - 1)) / 2;
-    lines.forEach((l, i) => g.fillText(l, MW / 2, top + i * px * s!.leading + px * 0.04));
+    const ax = s.align === 'left' ? (MW - widest * k) / 2 : s.align === 'right' ? (MW + widest * k) / 2 : MW / 2;
+    lines.forEach((l, i) => g.fillText(l, ax, top + i * px * s!.leading + px * 0.04));
     const data = g.getImageData(0, 0, MW, MH).data;
     cov = new Float32Array(MW * MH);
     for (let i = 0; i < cov.length; i++) cov[i] = data[i * 4 + 3] / 255;
@@ -121,6 +123,8 @@ export function createEngine(host: HTMLElement): GlyphEngine {
     sdf = new Float32Array(MW * MH);
     const cell = WW / MW;
     for (let i = 0; i < sdf.length; i++) sdf[i] = (outside[i] - inside[i]) * cell;
+    const cw = WW / MW, ch = WH / MH;
+    edges = isolines(sdf, MW, MH, 0).map((p) => p.map(([x, y]) => [(x + 0.5) * cw, (y + 0.5) * ch] as Pt));
     artKey = '';
   }
 
@@ -152,9 +156,10 @@ export function createEngine(host: HTMLElement): GlyphEngine {
         // soft coverage from the distance field: full inside, fading over one cell outside
         const d = sd(x, y);
         let c = Math.min(1, Math.max(0, 0.5 - d / sp));
-        if (st.animate) c *= 0.72 + 0.28 * Math.sin(t * 2 * st.speed - (x + y) * 0.012);
+        if (st.animate) c *= 1 - st.pulse + st.pulse * Math.sin(t * 2 * st.speed - (x + y) * 0.012);
         if (c < 0.03) continue;
-        out.push({ x, y, r: c * sp * 0.5 * st.size, a, accent: hash(i, st.seed) < st.accent });
+        const jx = st.jitter ? (hash(i, st.seed + 17) - 0.5) * sp * st.jitter : 0, jy = st.jitter ? (hash(i, st.seed + 29) - 0.5) * sp * st.jitter : 0;
+        out.push({ x: x + jx, y: y + jy, r: c * sp * 0.5 * st.size, a, accent: hash(i, st.seed) < st.accent });
       }
     }
     return { paths: [], dots: out };
@@ -311,11 +316,13 @@ export function createEngine(host: HTMLElement): GlyphEngine {
   function stepSwarm() {
     const n = px.length;
     for (let i = 0; i < n; i++) {
-      let ax = (tx[i] - px[i]) * 0.012, ay = (ty[i] - py[i]) * 0.012;
-      if (mouse) {
+      const k = 0.012 * (s?.spring ?? 1), push = s?.push ?? 1;
+      let ax = (tx[i] - px[i]) * k, ay = (ty[i] - py[i]) * k;
+      if (mouse && push > 0) {
+        const R = 80 + 40 * push;
         const dx = px[i] - mouse[0], dy = py[i] - mouse[1];
         const d2 = dx * dx + dy * dy;
-        if (d2 < 120 * 120) { const d = Math.sqrt(d2) || 1; const f = (1 - d / 120) * 3.2; ax += (dx / d) * f; ay += (dy / d) * f; }
+        if (d2 < R * R) { const d = Math.sqrt(d2) || 1; const f = (1 - d / R) * 3.2 * push; ax += (dx / d) * f; ay += (dy / d) * f; }
       }
       vx[i] = (vx[i] + ax) * 0.88; vy[i] = (vy[i] + ay) * 0.88;
       px[i] += vx[i]; py[i] += vy[i];
@@ -330,6 +337,11 @@ export function createEngine(host: HTMLElement): GlyphEngine {
   }
 
   function build(t: number): Art {
+    const a = look(t);
+    if (s!.outline && s!.mode !== 'swarm') a.paths.push(...edges);
+    return a;
+  }
+  function look(t: number): Art {
     switch (s!.mode) {
       case 'dots': return dots(t);
       case 'hatch': return hatch(t);
@@ -422,7 +434,7 @@ export function createEngine(host: HTMLElement): GlyphEngine {
 
   function apply() {
     if (!s) return;
-    const mk = JSON.stringify([s.text, s.font, s.weight, s.italic, s.tracking, s.leading, lastW, lastH]);
+    const mk = JSON.stringify([s.text, s.font, s.weight, s.italic, s.tracking, s.leading, s.scale, s.align, lastW, lastH]);
     if (mk !== maskKey) { maskKey = mk; buildMask(); if (s.mode === 'swarm' || px.length) targets(); }
     const ak = JSON.stringify(s) + maskKey;
     if (ak !== artKey) {

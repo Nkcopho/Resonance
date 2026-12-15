@@ -5,7 +5,7 @@
 // ---------------------------------------------------------------------------
 import type { Path, Pt } from '../../shared/plot';
 import { getPalette } from '../../shared/palettes';
-import { expand, turtle, type Drawing, type Expanded, type Settings } from './state';
+import { expand, replicate, turtle, type Blossom, type Drawing, type Expanded, type Settings } from './state';
 import { createTree, type Tree } from './colonize';
 import { rng } from '../../shared/random';
 
@@ -30,6 +30,18 @@ const mix = (a: string, b: string, t: number) => {
 };
 
 interface Box { x: number; y: number; w: number; h: number }
+
+/** one blossom shape added to the current path */
+function blossom(c: CanvasRenderingContext2D, shape: Blossom, x: number, y: number, rad: number, turn: number) {
+  if (shape === 'dot') { c.moveTo(x + rad, y); c.arc(x, y, rad, 0, Math.PI * 2); return; }
+  if (shape === 'ring') { c.moveTo(x + rad, y); c.arc(x, y, rad, 0, Math.PI * 2); c.moveTo(x + rad * 0.55, y); c.arc(x, y, rad * 0.55, 0, Math.PI * 2, true); return; }
+  if (shape === 'leaf') { c.moveTo(x + Math.cos(turn) * rad * 1.8, y + Math.sin(turn) * rad * 1.8); c.ellipse(x, y, rad * 1.8, rad * 0.75, turn, 0, Math.PI * 2); return; }
+  for (let k = 0; k <= 10; k++) {
+    const a = turn + (k / 10) * Math.PI * 2, rr = k % 2 ? rad * 0.45 : rad * 1.3;
+    if (k === 0) c.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); else c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  c.closePath();
+}
 
 function boundsOf(d: Drawing): Box {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -100,15 +112,14 @@ export function createEngine(host: HTMLElement): ArborEngine {
     if (st.blossom > 0 && prog >= 1) {
       const r = rng(st.seed + 3);
       c.fillStyle = pal.accent;
-      const rad = (1.5 + st.blossom * 3) * scale;
+      const rad = (1.5 + st.blossom * 3) * scale * st.blossomSize;
       c.beginPath();
       for (let i = 0; i < d.tips.length; i += 3) {
         if (r() > st.blossom) continue;
         const x = ox + d.tips[i] * k, y = oy + d.tips[i + 1] * k;
-        c.moveTo(x + rad, y);
-        c.arc(x, y, rad, 0, Math.PI * 2);
+        blossom(c, st.blossomShape, x, y, rad, r() * Math.PI * 2);
       }
-      c.fill();
+      c.fill('evenodd');
     }
   }
 
@@ -144,14 +155,13 @@ export function createEngine(host: HTMLElement): ArborEngine {
     if (st.blossom > 0) {
       const r = rng(st.seed + 3);
       c.fillStyle = pal.accent;
-      const rad = (1.5 + st.blossom * 3.5) * scale * Math.max(0.6, k * 1.4);
+      const rad = (1.5 + st.blossom * 3.5) * scale * Math.max(0.6, k * 1.4) * st.blossomSize;
       c.beginPath();
       for (const i of t.tips()) {
         if (r() > st.blossom) continue;
-        c.moveTo(sx[i] + rad, sy[i]);
-        c.arc(sx[i], sy[i], rad, 0, Math.PI * 2);
+        blossom(c, st.blossomShape, sx[i], sy[i], rad, r() * Math.PI * 2);
       }
-      c.fill();
+      c.fill('evenodd');
     }
   }
 
@@ -161,8 +171,8 @@ export function createEngine(host: HTMLElement): ArborEngine {
     c.clearRect(0, 0, w, h);
     if (!transparent) { c.fillStyle = pal.bg; c.fillRect(0, 0, w, h); }
     if (s.mode === 'grow') { if (tree) paintTree(c, tree, w, h, scale, time); return; }
-    const live = s.sway > 0 && time > 0 && word.word.length < 120000;
-    const d = live ? turtle(word.word, s.l, s.seed, time, s.sway) : rest;
+    const live = s.sway > 0 && time > 0 && word.word.length * s.copies * (s.mirror ? 2 : 1) < 120000;
+    const d = live ? replicate(turtle(word.word, s.l, s.seed, time, s.sway), s.copies, s.mirror) : rest;
     paintL(c, d, w, h, scale, prog);
   }
 
@@ -170,8 +180,8 @@ export function createEngine(host: HTMLElement): ArborEngine {
     raf = requestAnimationFrame(frame);
     const dpr = size();
     if (!s) return;
-    if (s.mode === 'grow' && tree && !tree.done) { tree.step(10); dirty = true; }
-    if (s.mode === 'lsystem' && progress < 1) { progress = Math.min(1, (now - growFrom) / GROW_MS); dirty = true; }
+    if (s.mode === 'grow' && tree && !tree.done) { tree.step(Math.min(40, 10 * s.speed)); dirty = true; }
+    if (s.mode === 'lsystem' && progress < 1) { progress = Math.min(1, ((now - growFrom) * s.speed) / GROW_MS); dirty = true; }
     if (s.sway > 0) dirty = true;
     if (!dirty) return;
     dirty = false;
@@ -187,7 +197,7 @@ export function createEngine(host: HTMLElement): ArborEngine {
       if (next.mode === 'lsystem') {
         const k = JSON.stringify([next.l.axiom, next.l.rules, next.l.iterations, next.seed]);
         if (k !== lKey) { lKey = k; word = expand(next.l, next.seed); }
-        rest = turtle(word.word, next.l, next.seed);
+        rest = replicate(turtle(word.word, next.l, next.seed), next.copies, next.mirror);
         box = boundsOf(rest);
       } else {
         const k = JSON.stringify([next.g, next.seed]);

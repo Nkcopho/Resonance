@@ -9,6 +9,7 @@ export type Layout = 'random' | 'poisson' | 'grid' | 'hex' | 'spiral' | 'cluster
 export type Look = 'mosaic' | 'glass' | 'cells' | 'lowpoly' | 'mesh' | 'stipple';
 export type Frame = 'fit' | '1:1' | '4:5' | '3:2' | '16:9' | 'a4';
 export type Colour = 'palette' | 'image';
+export type DotShape = 'circle' | 'square' | 'dash';
 
 export interface Settings {
   count: number;
@@ -28,6 +29,15 @@ export interface Settings {
   line: number;
   /** stipple dot size */
   dot: number;
+  dotShape: DotShape;
+  /** how much the photo's darkness sizes the dots, 0..1 */
+  dotVar: number;
+  /** corner rounding of tiles and cells, 0..1 */
+  round: number;
+  /** random light and dark per cell, 0..1 */
+  shade: number;
+  /** draw the seed points */
+  points: boolean;
   /** points wander and the cells follow (screen only) */
   drift: number;
   frame: Frame;
@@ -48,6 +58,11 @@ export const DEFAULTS: Settings = {
   gap: 3,
   line: 1.2,
   dot: 1.3,
+  dotShape: 'circle',
+  dotVar: 0.55,
+  round: 0,
+  shade: 0,
+  points: false,
   drift: 0,
   frame: 'fit',
   seed: 1215,
@@ -66,6 +81,9 @@ export const PRESETS: Preset[] = [
   { id: 'lowpoly', name: 'Low poly', blurb: 'Delaunay triangles, flat shaded', s: { look: 'lowpoly', count: 600, layout: 'poisson', relax: 1, field: 1.8 } },
   { id: 'mesh', name: 'Mesh', blurb: 'The triangulation as a wire net', s: { look: 'mesh', count: 500, layout: 'cluster', relax: 0, line: 0.8 } },
   { id: 'stipple', name: 'Stipple', blurb: 'Weighted dots: drop a photo in', s: { look: 'stipple', count: 9000, layout: 'random', relax: 18, weight: 1, dot: 1.3 } },
+  { id: 'pebbles', name: 'Pebbles', blurb: 'Rounded stones, lightly shaded', s: { look: 'mosaic', count: 420, layout: 'poisson', relax: 8, gap: 4, round: 0.8, shade: 0.35, field: 1.4 } },
+  { id: 'seeds', name: 'Seeds', blurb: 'Cells with their seed points', s: { look: 'cells', count: 520, layout: 'random', relax: 4, line: 1, points: true, round: 0.35 } },
+  { id: 'hatch', name: 'Hatched stipple', blurb: 'Dashes along a flow: drop a photo', s: { look: 'stipple', count: 7000, layout: 'random', relax: 14, weight: 1, dot: 2.2, dotShape: 'dash', dotVar: 0.8 } },
   { id: 'galaxy', name: 'Clusters', blurb: 'Dense knots in open space', s: { look: 'cells', count: 1600, layout: 'cluster', relax: 0, line: 0.8 } },
   { id: 'drift', name: 'Drift', blurb: 'Cells that wander and reshape', s: { look: 'glass', count: 180, layout: 'poisson', relax: 0, line: 3, drift: 0.5, accent: 0.12 } },
 ];
@@ -89,6 +107,10 @@ export function sanitize(v: unknown): Settings {
   s.line = clamp(s.line, 0.2, 12);
   s.dot = clamp(s.dot, 0.3, 10);
   s.drift = clamp(s.drift, 0, 1);
+  if (!['circle', 'square', 'dash'].includes(s.dotShape)) s.dotShape = 'circle';
+  s.dotVar = clamp(s.dotVar, 0, 1);
+  s.round = clamp(s.round, 0, 1);
+  s.shade = clamp(s.shade, 0, 1);
   return s;
 }
 

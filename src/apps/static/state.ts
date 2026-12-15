@@ -6,7 +6,9 @@
 import { clamp } from '../../shared/share';
 import { EFFECTS, getEffect, type Params, type Val } from './effects';
 
-export interface Effect { id: string; kind: string; on: boolean; p: Params }
+export type Mask = 'all' | 'light' | 'dark';
+/** mix: how much of the effect shows (0..1); mask: only on the light or dark parts of what comes in, split at maskAt */
+export interface Effect { id: string; kind: string; on: boolean; p: Params; mix: number; mask: Mask; maskAt: number }
 
 export interface Settings {
   stack: Effect[];
@@ -22,7 +24,7 @@ export const newId = () => `e${Date.now().toString(36)}${(uid++).toString(36)}`;
 
 export function makeEffect(kind: string, p: Params = {}): Effect {
   const def = getEffect(kind)!;
-  return { id: newId(), kind, on: true, p: { ...def.defaults, ...p } };
+  return { id: newId(), kind, on: true, p: { ...def.defaults, ...p }, mix: 1, mask: 'all', maskAt: 0.5 };
 }
 
 export interface Preset { id: string; name: string; blurb: string; stack: [string, Params?][] }
@@ -37,6 +39,9 @@ export const PRESETS: Preset[] = [
   { id: 'halftone', name: 'Halftone', blurb: 'Newsprint dots', stack: [['adjust', { contrast: 1.2, sat: 1 }], ['halftone', { cell: 9, angle: 45, colour: 'ink' }]] },
   { id: 'crt', name: 'CRT', blurb: 'Big pixels on a scanning screen', stack: [['pixelate', { size: 4 }], ['shift', { x: 3, y: 0 }], ['scanlines', { gap: 4, strength: 0.55 }]] },
   { id: 'poster', name: 'Poster', blurb: 'Loud colour, few tones, grain', stack: [['adjust', { contrast: 1.4, sat: 1.6 }], ['posterize', { levels: 4 }], ['grain', { amount: 0.07, mono: false }]] },
+  { id: 'dream', name: 'Dream', blurb: 'Soft bloom, folded, tinted', stack: [['mirror', { mode: 'lr' }], ['glow', { threshold: 0.45, radius: 24, strength: 1.2 }], ['gradmap', { order: 'iba', balance: 0.45 }], ['vignette', { amount: 0.5, size: 0.3, colour: 'bg' }]] },
+  { id: 'sketch', name: 'Ink sketch', blurb: 'Edges in ink, a little grain', stack: [['edges', { strength: 2.4, style: 'ink' }], ['grain', { amount: 0.05, size: 2, mono: true }]] },
+  { id: 'neon', name: 'Neon', blurb: 'Glowing outlines on black', stack: [['edges', { strength: 3, style: 'neon' }], ['glow', { threshold: 0.2, radius: 10, strength: 1.6 }]] },
   { id: 'arcade', name: '8-bit', blurb: 'Eight colours, pixel grid', stack: [['pixelate', { size: 6 }], ['dither', { method: 'bayer4', colours: 'rgb', scale: 6 }]] },
 ];
 
@@ -69,7 +74,10 @@ export function sanitize(v: unknown): Settings {
         if (spec.type === 'seg' && typeof x === 'string' && spec.options.some((o2) => o2.value === x)) p[spec.key] = x;
         if (spec.type === 'bool' && typeof x === 'boolean') p[spec.key] = x as Val;
       }
-      return [{ id: newId(), kind: def.kind, on: r.on !== false, p }];
+      const mix = typeof r.mix === 'number' && Number.isFinite(r.mix) ? clamp(r.mix, 0, 1) : 1;
+      const mask: Mask = r.mask === 'light' || r.mask === 'dark' ? r.mask : 'all';
+      const maskAt = typeof r.maskAt === 'number' && Number.isFinite(r.maskAt) ? clamp(r.maskAt, 0, 1) : 0.5;
+      return [{ id: newId(), kind: def.kind, on: r.on !== false, p, mix, mask, maskAt }];
     });
   }
   return out;

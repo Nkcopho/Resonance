@@ -7,7 +7,7 @@
 // ---------------------------------------------------------------------------
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createEngine, type StaticEngine } from './engine';
-import { ADDABLE, PRESETS, fromPreset, makeEffect, sanitize, type Effect, type Settings } from './state';
+import { ADDABLE, PRESETS, fromPreset, makeEffect, sanitize, type Effect, type Mask, type Settings } from './state';
 import { getEffect, type Val } from './effects';
 import { ShellGroup, ShellItem, ToolShell } from '../../suite/ToolShell';
 import { ExportDialog, PaletteSwatches } from '../../suite/ToolWidgets';
@@ -60,6 +60,14 @@ function EffectPanel({ e, index, count, onChange, onMove, onRemove }: {
             </div>
           );
         })}
+        <div className="st-fx-blend">
+          <Slider label="Mix" value={e.mix} min={0} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => onChange({ ...e, mix: v })} />
+          <div className="field">
+            <div className="field-head"><span className="field-label">Only on</span></div>
+            <Segmented<Mask> size="sm" value={e.mask} onChange={(mask) => onChange({ ...e, mask })} label="Only on" options={[{ value: 'all', label: 'Everything' }, { value: 'light', label: 'Lights' }, { value: 'dark', label: 'Darks' }]} />
+          </div>
+          {e.mask !== 'all' ? <Slider label="Split at" value={e.maskAt} min={0} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} hint="Where lights end and darks begin, in what reaches this effect." onChange={(v) => onChange({ ...e, maskAt: v })} /> : null}
+        </div>
       </div>
     </Panel>
   );

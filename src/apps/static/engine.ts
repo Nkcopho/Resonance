@@ -63,6 +63,24 @@ function samplePicture(): HTMLCanvasElement {
   return c;
 }
 
+/** blend an effect's result with what went in: by mix, and only where the input was light (or dark) */
+function mixBack(out: Uint8ClampedArray, before: Uint8ClampedArray, mix: number, mask: 'all' | 'light' | 'dark', at: number) {
+  const soft = 0.08;
+  for (let i = 0; i < out.length; i += 4) {
+    let w = mix;
+    if (mask !== 'all') {
+      const l = (0.2126 * before[i] + 0.7152 * before[i + 1] + 0.0722 * before[i + 2]) / 255;
+      let t = Math.min(1, Math.max(0, (l - at + soft) / (2 * soft)));
+      t = t * t * (3 - 2 * t);
+      w *= mask === 'light' ? t : 1 - t;
+    }
+    if (w >= 1) continue;
+    out[i] = before[i] + (out[i] - before[i]) * w;
+    out[i + 1] = before[i + 1] + (out[i + 1] - before[i + 1]) * w;
+    out[i + 2] = before[i + 2] + (out[i + 2] - before[i + 2]) * w;
+  }
+}
+
 export function createEngine(host: HTMLElement): StaticEngine {
   const canvas = document.createElement('canvas');
   host.appendChild(canvas);
@@ -95,7 +113,11 @@ export function createEngine(host: HTMLElement): StaticEngine {
     for (const e of st.stack) {
       if (!e.on) continue;
       const def = getEffect(e.kind);
-      if (def) img = def.apply(img, e.p, { pal: st.pal, seed: st.seed, tick: t, scale });
+      if (!def) continue;
+      const blend = e.mix < 1 || e.mask !== 'all';
+      const before = blend ? img.d.slice() : null;
+      img = def.apply(img, e.p, { pal: st.pal, seed: st.seed, tick: t, scale });
+      if (before) mixBack(img.d, before, e.mix, e.mask, e.maskAt);
     }
     return new ImageData(img.d as Uint8ClampedArray<ArrayBuffer>, img.w, img.h);
   }
@@ -121,7 +143,7 @@ export function createEngine(host: HTMLElement): StaticEngine {
     raf = requestAnimationFrame(frame);
     size();
     if (!s) return;
-    const k = JSON.stringify([s.stack.map((e) => [e.kind, e.on, e.p]), s.pal, s.seed]);
+    const k = JSON.stringify([s.stack.map((e) => [e.kind, e.on, e.p, e.mix, e.mask, e.maskAt]), s.pal, s.seed]);
     if (k !== key) { key = k; process(); }
     else if (s.live && now - lastTick > Math.max(90, ms * 1.5)) {
       lastTick = now;

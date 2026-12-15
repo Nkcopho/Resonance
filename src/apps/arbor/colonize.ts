@@ -25,7 +25,6 @@ const MAX_NODES = 12000;
 /** cos of the perception half-angle (about 70°) */
 /** steps a node stays able to sprout */
 const BUD = 12;
-const CONE = Math.cos((70 * Math.PI) / 180);
 
 function inCrown(c: Grow['crown'], x: number, y: number): boolean {
   // x, y in −1..1 crown space
@@ -48,7 +47,8 @@ export function createTree(g: Grow, seed: number): Tree {
   // crown placement in the world box
   const roots = g.crown === 'roots';
   const cx = 500, cy = roots ? 560 : g.crown === 'column' ? 420 : g.crown === 'fill' ? 430 : 380;
-  const rx = g.crown === 'fill' ? 470 : 420, ry = g.crown === 'column' ? 380 : g.crown === 'fill' ? 470 : 340;
+  const rx = (g.crown === 'fill' ? 470 : 420) * g.size, ry = (g.crown === 'column' ? 380 : g.crown === 'fill' ? 470 : 340) * g.size;
+  const CONE = Math.cos((Math.min(179.9, g.cone) * Math.PI) / 180);
   const ax: number[] = [], ay: number[] = [];
   let guard = 0;
   while (ax.length < g.leaves && guard++ < g.leaves * 50) {
@@ -149,7 +149,7 @@ export function createTree(g: Grow, seed: number): Tree {
       const len = Math.hypot(sumX[i], sumY[i]);
       if (len > 1e-4) {
         // a little light-seeking (or gravity, for roots) and wobble keep branches from going straight
-        const dx = sumX[i] / len + (r() - 0.5) * 0.35, dy = sumY[i] / len + (roots ? 0.22 : -0.22) + (r() - 0.5) * 0.35;
+        const dx = sumX[i] / len + (r() - 0.5) * g.wobble, dy = sumY[i] / len + (roots ? g.bias : -g.bias) + (r() - 0.5) * g.wobble;
         const dl = Math.hypot(dx, dy) || 1;
         const nx = x[i] + (dx / dl) * g.step, ny = y[i] + (dy / dl) * g.step;
         const j = add(nx, ny, i);

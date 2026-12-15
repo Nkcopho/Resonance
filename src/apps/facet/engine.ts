@@ -208,26 +208,35 @@ export function createEngine(host: HTMLElement): FacetEngine {
 
   /** colour of a point: the photo under it, or a place on the palette ramp */
   function colourAt(fieldFn: (x: number, y: number) => number, ramp: number[][], accent: number[], x: number, y: number, i: number, smooth = false): string {
+    return css(shaded(baseColour(fieldFn, ramp, accent, x, y, i, smooth), i));
+  }
+  /** random light and dark per cell */
+  function shaded(c: number[], i: number): number[] {
+    if (!s!.shade) return c;
+    const h = ((Math.sin(i * 78.233 + s!.seed * 0.0071) * 24634.6345) % 1 + 1) % 1 - 0.5;
+    return mixRgb(c, h < 0 ? [0, 0, 0] : [255, 255, 255], Math.abs(h) * s!.shade * 0.7);
+  }
+  function baseColour(fieldFn: (x: number, y: number) => number, ramp: number[][], accent: number[], x: number, y: number, i: number, smooth: boolean): number[] {
     if (s!.colour === 'image' && img) {
       const ix = Math.min(img.width - 1, Math.max(0, Math.floor((x / WW) * img.width)));
       const iy = Math.min(img.height - 1, Math.max(0, Math.floor((y / WH) * img.height)));
       const k = (iy * img.width + ix) * 4;
-      return `rgb(${img.data[k]},${img.data[k + 1]},${img.data[k + 2]})`;
+      return [img.data[k], img.data[k + 1], img.data[k + 2]];
     }
     const h = ((Math.sin(i * 12.9898 + s!.seed * 0.001) * 43758.5453) % 1 + 1) % 1;
-    if (h < s!.accent * (smooth ? 0.25 : 1)) return css(accent);
+    if (h < s!.accent * (smooth ? 0.25 : 1)) return accent;
     const v = Math.min(0.999, Math.max(0, (fieldFn((x / WW) * s!.field, (y / WW) * s!.field) + 1) / 2 * 1.15 - 0.075));
     if (smooth) {
       const w = Math.min(0.999, Math.max(0, fieldFn((x / WW) * s!.field, (y / WW) * s!.field) * 1.6 + 0.5));
       const f = w * (ramp.length - 1), k = Math.floor(f);
-      return css(mixRgb(ramp[k], ramp[Math.min(ramp.length - 1, k + 1)], f - k));
+      return mixRgb(ramp[k], ramp[Math.min(ramp.length - 1, k + 1)], f - k);
     }
-    return css(ramp[Math.floor(v * ramp.length)]);
+    return ramp[Math.floor(v * ramp.length)];
   }
 
   function colours() {
     if (!s || !del) return;
-    const key = `${s.pal}|${s.colour}|${s.field}|${s.accent}|${s.seed}|${img ? 1 : 0}|${s.look}`;
+    const key = `${s.pal}|${s.colour}|${s.field}|${s.accent}|${s.seed}|${img ? 1 : 0}|${s.look}|${s.shade}`;
     if (key === colourKey) return;
     colourKey = key;
     const pal = getPalette(s.pal);
@@ -280,6 +289,32 @@ export function createEngine(host: HTMLElement): FacetEngine {
     return out;
   }
 
+  /** Chaikin corner cutting: rounds a closed polygon */
+  function rounded(poly: Pt[]): Pt[] {
+    if (!s || s.round <= 0 || poly.length < 3) return poly;
+    const q = Math.max(0.02, s.round * 0.25);
+    let p = poly;
+    for (let it = 0; it < 3; it++) {
+      const out: Pt[] = [];
+      for (let k = 0; k < p.length; k++) {
+        const a = p[k], b = p[(k + 1) % p.length];
+        out.push([a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q], [a[0] + (b[0] - a[0]) * (1 - q), a[1] + (b[1] - a[1]) * (1 - q)]);
+      }
+      p = out;
+    }
+    return p;
+  }
+  /** the drawn shape of cell i: inset for mosaic, rounded when asked; open (no repeated first point) */
+  function cellShape(poly: ArrayLike<number[]>, mosaic: boolean): Pt[] {
+    const len = poly.length - 1;
+    const base: Pt[] = mosaic ? inset(poly, len, s!.gap) : Array.from({ length: len }, (_, k) => [poly[k][0], poly[k][1]] as Pt);
+    return rounded(base);
+  }
+  /** stipple mark size at a point */
+  const dotR = (x: number, y: number) => s!.dot * (dens ? (1 - s!.dotVar) + s!.dotVar * 1.6 * densAt(x, y) : 1);
+  /** stipple dash direction: a slow flow field */
+  const dashA = (x: number, y: number) => noiseFor(s!.seed)(x * 0.003, y * 0.003) * Math.PI * 1.5;
+
   function paint(c: CanvasRenderingContext2D, w: number, h: number) {
     if (!s || !del) return;
     const pal = getPalette(s.pal);
@@ -300,14 +335,16 @@ export function createEngine(host: HTMLElement): FacetEngine {
     const n = pts.length / 2;
     if (s.look === 'stipple') {
       c.fillStyle = pal.ink;
+      c.strokeStyle = pal.ink;
+      c.beginPath();
       for (let i = 0; i < n; i++) {
         const x = pts[i * 2], y = pts[i * 2 + 1];
-        const d = dens ? 0.35 + 0.9 * densAt(x, y) : 1;
-        const rad = s.dot * d;
-        c.beginPath();
-        c.arc(x, y, rad, 0, Math.PI * 2);
-        c.fill();
+        const rad = dotR(x, y);
+        if (s.dotShape === 'circle') { c.moveTo(x + rad, y); c.arc(x, y, rad, 0, Math.PI * 2); }
+        else if (s.dotShape === 'square') c.rect(x - rad, y - rad, rad * 2, rad * 2);
+        else { const a = dashA(x, y), dx = Math.cos(a) * rad * 1.6, dy = Math.sin(a) * rad * 1.6; c.moveTo(x - dx, y - dy); c.lineTo(x + dx, y + dy); }
       }
+      if (s.dotShape === 'dash') { c.lineWidth = Math.max(px, s.dot * 0.45); c.stroke(); } else c.fill();
     } else if (s.look === 'lowpoly' && tri) {
       const t = tri.triangles, pts = tri.points;
       for (let q = 0; q < t.length; q += 3) {
@@ -333,11 +370,12 @@ export function createEngine(host: HTMLElement): FacetEngine {
       c.fill();
     } else {
       const v = del.voronoi([0, 0, WW, WH]);
+      const roundEdges = s.round > 0 && (s.look === 'glass' || s.look === 'cells');
       if (s.look === 'mosaic' || s.look === 'glass') {
         for (let i = 0; i < n; i++) {
           const poly = v.cellPolygon(i);
           if (!poly) continue;
-          const shape = s.look === 'mosaic' ? inset(poly, poly.length - 1, s.gap) : poly;
+          const shape = cellShape(poly, s.look === 'mosaic');
           c.fillStyle = cellColours[i];
           c.beginPath();
           c.moveTo(shape[0][0], shape[0][1]);
@@ -351,9 +389,25 @@ export function createEngine(host: HTMLElement): FacetEngine {
         c.strokeStyle = pal.ink;
         c.lineWidth = s.line;
         c.beginPath();
-        v.render(c);
+        if (roundEdges) {
+          for (let i = 0; i < n; i++) {
+            const poly = v.cellPolygon(i);
+            if (!poly) continue;
+            const sh = cellShape(poly, false);
+            c.moveTo(sh[0][0], sh[0][1]);
+            for (let q = 1; q < sh.length; q++) c.lineTo(sh[q][0], sh[q][1]);
+            c.closePath();
+          }
+        } else v.render(c);
         v.renderBounds(c);
         c.stroke();
+      }
+      if (s.points) {
+        c.fillStyle = pal.accent;
+        const r = Math.max(px * 1.5, s.line * 1.4);
+        c.beginPath();
+        for (let i = 0; i < n; i++) { c.moveTo(pts[i * 2] + r, pts[i * 2 + 1]); c.arc(pts[i * 2], pts[i * 2 + 1], r, 0, Math.PI * 2); }
+        c.fill();
       }
     }
     c.restore();
@@ -383,8 +437,9 @@ export function createEngine(host: HTMLElement): FacetEngine {
     if (s.look === 'stipple') {
       for (let i = 0; i < n; i++) {
         const x = pts[i * 2], y = pts[i * 2 + 1];
-        const d = dens ? 0.35 + 0.9 * densAt(x, y) : 1;
-        const rad = Math.max(0.3, s.dot * d);
+        const rad = Math.max(0.3, dotR(x, y));
+        if (s.dotShape === 'dash') { const a = dashA(x, y), dx = Math.cos(a) * rad * 1.6, dy = Math.sin(a) * rad * 1.6; out.push([[x - dx, y - dy], [x + dx, y + dy]]); continue; }
+        if (s.dotShape === 'square') { out.push([[x - rad, y - rad], [x + rad, y - rad], [x + rad, y + rad], [x - rad, y + rad], [x - rad, y - rad]]); continue; }
         const ring: Pt[] = [];
         for (let a = 0; a <= 8; a++) ring.push([x + Math.cos((a / 8) * Math.PI * 2) * rad, y + Math.sin((a / 8) * Math.PI * 2) * rad]);
         out.push(ring);
@@ -401,13 +456,14 @@ export function createEngine(host: HTMLElement): FacetEngine {
       return out;
     }
     const v = del.voronoi([0, 0, WW, WH]);
-    if (s.look === 'mosaic') {
+    if (s.look === 'mosaic' || s.round > 0) {
       for (let i = 0; i < n; i++) {
         const poly = v.cellPolygon(i);
         if (!poly) continue;
-        const sh = inset(poly, poly.length - 1, s.gap);
+        const sh = cellShape(poly, s.look === 'mosaic');
         out.push([...sh, sh[0]]);
       }
+      if (s.look !== 'mosaic') out.push([[0, 0], [WW, 0], [WW, WH], [0, WH], [0, 0]]);
       return out;
     }
     // shared cell edges once each
@@ -439,10 +495,12 @@ export function createEngine(host: HTMLElement): FacetEngine {
     if (s.look === 'stipple') {
       for (let i = 0; i < n; i++) {
         const x = pts[i * 2], y = pts[i * 2 + 1];
-        const d = dens ? 0.35 + 0.9 * densAt(x, y) : 1;
-        body.push(`<circle cx="${r2(x)}" cy="${r2(y)}" r="${r2(s.dot * d)}"/>`);
+        const rad = dotR(x, y);
+        if (s.dotShape === 'circle') body.push(`<circle cx="${r2(x)}" cy="${r2(y)}" r="${r2(rad)}"/>`);
+        else if (s.dotShape === 'square') body.push(`<rect x="${r2(x - rad)}" y="${r2(y - rad)}" width="${r2(rad * 2)}" height="${r2(rad * 2)}"/>`);
+        else { const a = dashA(x, y), dx = Math.cos(a) * rad * 1.6, dy = Math.sin(a) * rad * 1.6; body.push(`<line x1="${r2(x - dx)}" y1="${r2(y - dy)}" x2="${r2(x + dx)}" y2="${r2(y + dy)}"/>`); }
       }
-      return wrap(`<g fill="${pal.ink}">${body.join('')}</g>`);
+      return wrap(s.dotShape === 'dash' ? `<g stroke="${pal.ink}" stroke-width="${r2(s.dot * 0.45)}" stroke-linecap="round">${body.join('')}</g>` : `<g fill="${pal.ink}">${body.join('')}</g>`);
     }
     if (s.look === 'lowpoly' && tri) {
       const t = tri.triangles, tp = tri.points;
@@ -461,9 +519,10 @@ export function createEngine(host: HTMLElement): FacetEngine {
     for (let i = 0; i < n; i++) {
       const p = v.cellPolygon(i);
       if (!p) continue;
-      const sh = s.look === 'mosaic' ? inset(p, p.length - 1, s.gap) : p;
-      body.push(`<polygon points="${poly(sh, s.look === 'mosaic' ? sh.length : sh.length - 1)}" fill="${cellColours[i]}"${s.look === 'glass' ? ` stroke="${pal.ink}" stroke-width="${s.line}" stroke-linejoin="round"` : ''}/>`);
+      const sh = cellShape(p, s.look === 'mosaic');
+      body.push(`<polygon points="${poly(sh, sh.length)}" fill="${cellColours[i]}"${s.look === 'glass' ? ` stroke="${pal.ink}" stroke-width="${s.line}" stroke-linejoin="round"` : ''}/>`);
     }
+    if (s.points) body.push(`<g fill="${pal.accent}">${Array.from({ length: n }, (_, i) => `<circle cx="${r2(pts[i * 2])}" cy="${r2(pts[i * 2 + 1])}" r="${r2(s!.line * 1.4)}"/>`).join('')}</g>`);
     return wrap(body.join('\n'));
 
     function wrap(inner: string) {

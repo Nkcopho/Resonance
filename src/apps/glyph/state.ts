@@ -9,6 +9,7 @@ import { clamp, mergeKnown } from '../../shared/share';
 
 export type Mode = 'dots' | 'hatch' | 'rings' | 'flow' | 'slice' | 'swarm';
 export type Font = 'sans' | 'serif' | 'mono' | 'display' | 'rounded' | 'condensed';
+export type Align = 'left' | 'center' | 'right';
 export type Shape = 'circle' | 'square' | 'dash' | 'cross';
 
 export interface Settings {
@@ -18,6 +19,9 @@ export interface Settings {
   italic: boolean;
   tracking: number;
   leading: number;
+  /** text size, 1 fills the frame */
+  scale: number;
+  align: Align;
   mode: Mode;
   /** distance between elements, world units (the frame is 1000 wide) */
   spacing: number;
@@ -30,6 +34,16 @@ export interface Settings {
   shape: Shape;
   cross: boolean;
   invert: boolean;
+  /** draw the letter edges as a line too */
+  outline: boolean;
+  /** dots: random offset, share of the spacing */
+  jitter: number;
+  /** dots: how deep the animated pulse goes */
+  pulse: number;
+  /** swarm: how hard the pointer pushes */
+  push: number;
+  /** swarm: how quickly particles spring home */
+  spring: number;
   accent: number;
   count: number;
   animate: boolean;
@@ -46,6 +60,8 @@ export const DEFAULTS: Settings = {
   italic: false,
   tracking: 0,
   leading: 0.92,
+  scale: 1,
+  align: 'center',
   mode: 'dots',
   spacing: 14,
   size: 0.95,
@@ -55,6 +71,11 @@ export const DEFAULTS: Settings = {
   shape: 'circle',
   cross: false,
   invert: false,
+  outline: false,
+  jitter: 0,
+  pulse: 0.28,
+  push: 1,
+  spring: 1,
   accent: 0.06,
   count: 3500,
   animate: true,
@@ -76,6 +97,8 @@ export const PRESETS: Preset[] = [
   { id: 'inline', name: 'Inline', blurb: 'Rings inside the strokes only', s: { mode: 'rings', spacing: 5, amp: 0, line: 0.9, animate: false, invert: false } },
   { id: 'flow', name: 'Flow', blurb: 'Streamlines that wrap the letters', s: { mode: 'flow', spacing: 10, amp: 0.15, line: 1, animate: false } },
   { id: 'slice', name: 'Slice', blurb: 'Bands shifted on a travelling wave', s: { mode: 'slice', spacing: 7, amp: 0.45, line: 4.5, animate: true, speed: 0.8 } },
+  { id: 'stencil', name: 'Stencil', blurb: 'Jittered dots inside a hard outline', s: { mode: 'dots', spacing: 9, size: 0.7, angle: 0, shape: 'circle', jitter: 0.6, outline: true, animate: false, accent: 0.1 } },
+  { id: 'neon', name: 'Neon', blurb: 'Rings around a bright edge', s: { mode: 'rings', spacing: 14, amp: 0.3, line: 2, outline: true, animate: true, speed: 0.3, accent: 0.5 } },
   { id: 'swarm', name: 'Swarm', blurb: 'Particles assemble the word; push them', s: { mode: 'swarm', count: 3500, size: 0.35, spacing: 10, animate: true } },
 ];
 
@@ -100,11 +123,17 @@ export function sanitize(v: unknown): Settings {
   s.accent = clamp(s.accent, 0, 1);
   s.count = Math.round(clamp(s.count, 100, 12000));
   s.speed = clamp(s.speed, 0, 3);
+  s.scale = clamp(s.scale, 0.2, 1.3);
+  if (!['left', 'center', 'right'].includes(s.align)) s.align = 'center';
+  s.jitter = clamp(s.jitter, 0, 1);
+  s.pulse = clamp(s.pulse, 0, 1);
+  s.push = clamp(s.push, 0, 4);
+  s.spring = clamp(s.spring, 0.1, 4);
   return s;
 }
 
 export function applyPreset(cur: Settings, p: Preset): Settings {
-  return sanitize({ ...DEFAULTS, text: cur.text, font: cur.font, weight: cur.weight, italic: cur.italic, tracking: cur.tracking, leading: cur.leading, pal: cur.pal, seed: cur.seed, ...p.s, preset: p.id });
+  return sanitize({ ...DEFAULTS, text: cur.text, font: cur.font, weight: cur.weight, italic: cur.italic, tracking: cur.tracking, leading: cur.leading, scale: cur.scale, align: cur.align, pal: cur.pal, seed: cur.seed, ...p.s, preset: p.id });
 }
 
 /** fonts already on the device: no downloads, works offline */

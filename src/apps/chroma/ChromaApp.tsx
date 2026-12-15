@@ -7,14 +7,14 @@
 // ---------------------------------------------------------------------------
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { RULES, STARTERS, generate, resolveRoles, sanitize, type Rule, type Settings, type View } from './state';
-import { contrast, extract, grade, hexToLch } from './color';
+import { contrast, extract, grade, hexToLch, lchToHex, simulate, type Vision } from './color';
 import { drawPoster, toCss, toGpl, toJson, toSwatchSvg } from './poster';
 import { ShellGroup, ShellItem, ToolShell } from '../../suite/ToolShell';
 import { ExportDialog } from '../../suite/ToolWidgets';
 import { useToolCommands } from '../../suite/commands';
 import type { Command } from '../../ui/CommandPalette';
 import { Button, Panel, Segmented, Select, Slider, Switch } from '../../ui/components';
-import { IconCode, IconDice, IconImage, IconLayers, IconPalette, IconSliders, IconTrash, IconUndo, IconUpload, IconVector, IconCheck } from '../../ui/icons';
+import { IconCode, IconDice, IconImage, IconLayers, IconPalette, IconSliders, IconTrash, IconUndo, IconUpload, IconVector, IconCheck, IconPencil } from '../../ui/icons';
 import { addCustomPalette, customPalettes, removeCustomPalette } from '../../shared/palettes';
 import { useRoute } from '../../shared/router';
 import { toast } from '../../shared/toast';
@@ -42,6 +42,9 @@ export default function ChromaApp() {
   const [history, setHistory] = useState<string[][]>([]);
   const [exportOpen, setExportOpen] = useState(false);
   const [saved, setSaved] = useState(() => customPalettes());
+  const [sel, setSel] = useState(0);
+  // the editor keeps its own OKLCH values so small steps aren't lost to 8-bit rounding
+  const [draft, setDraft] = useState<{ i: number; hex: string; l: number; c: number; h: number } | null>(null);
 
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -68,7 +71,8 @@ export default function ChromaApp() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     c.width = Math.round(c.clientWidth * dpr); c.height = Math.round(c.clientHeight * dpr);
     const cur = sRef.current;
-    drawPoster(c.getContext('2d')!, c.width, c.height, cur.colours, cur.colours[resolveRoles(cur).bg], cur.seed);
+    const sim = cur.colours.map((x) => simulate(x, cur.vision));
+    drawPoster(c.getContext('2d')!, c.width, c.height, sim, sim[resolveRoles(cur).bg], cur.seed);
   };
   useEffect(draw, [s]);
   useEffect(() => {
@@ -91,6 +95,23 @@ export default function ChromaApp() {
   });
   const toggleLock = (i: number) => setS((cur) => ({ ...cur, locked: cur.locked.map((x, j) => (j === i ? !x : x)) }));
   const setColour = (i: number, hex: string) => setS((cur) => ({ ...cur, colours: cur.colours.map((c, j) => (j === i ? hex.toUpperCase() : c)), locked: cur.locked.map((x, j) => (j === i ? true : x)), preset: 'custom' }));
+  const sortBy = (key: 'l' | 'c' | 'h' | 'rev') => {
+    remember();
+    setS((cur) => {
+      const idx = cur.colours.map((_, i) => i);
+      const lch = cur.colours.map(hexToLch);
+      if (key === 'rev') idx.reverse();
+      else idx.sort((a, b) => lch[a][key] - lch[b][key]);
+      return { ...cur, colours: idx.map((i) => cur.colours[i]), locked: idx.map((i) => cur.locked[i]), roles: { bg: -1, ink: -1, accent: -1 } };
+    });
+  };
+  const editLch = (patch: Partial<{ l: number; c: number; h: number }>) => {
+    const i = selI;
+    const next = { l: selLch.l, c: selLch.c, h: selLch.h, ...patch };
+    const hex = lchToHex(next);
+    setDraft({ i, hex, ...next });
+    setColour(i, hex);
+  };
   const loadColours = (colours: string[], name: string, preset = 'custom') => {
     remember();
     setS((cur) => sanitize({ ...cur, colours, locked: colours.map(() => false), count: colours.length, name, preset, roles: { bg: -1, ink: -1, accent: -1 } }));
@@ -183,6 +204,8 @@ export default function ChromaApp() {
   ], [style]);
   useToolCommands(commands);
 
+  const selI = Math.min(sel, s.colours.length - 1);
+  const selLch = draft && draft.i === selI && draft.hex === s.colours[selI] ? draft : hexToLch(s.colours[selI]);
   const roleOf = (i: number): Role[] => (['bg', 'ink', 'accent'] as Role[]).filter((k) => roles[k] === i);
   const roleSelect = (k: Role) => (
     <Select<string>
@@ -197,9 +220,10 @@ export default function ChromaApp() {
     <div className="ch-swatches">
       {s.colours.map((c, i) => {
         const lch = hexToLch(c);
-        const fg = readable(c);
+        const shown = simulate(c, s.vision);
+        const fg = readable(shown);
         return (
-          <div key={i} className="ch-swatch" style={{ background: c, color: fg } as CSSProperties}>
+          <div key={i} className={`ch-swatch${i === sel ? ' sel' : ''}`} style={{ background: shown, color: fg } as CSSProperties} onClick={() => setSel(i)}>
             <div className="ch-roles">{roleOf(i).map((r) => <span key={r}>{ROLE_NAMES[r]}</span>)}</div>
             <div className="ch-swatch-foot">
               <button type="button" className={`ch-lock${s.locked[i] ? ' on' : ''}`} onClick={() => toggleLock(i)} aria-pressed={s.locked[i]} data-tip={`${s.locked[i] ? 'Unlock' : 'Lock'} (${i + 1})`}>
@@ -221,14 +245,14 @@ export default function ChromaApp() {
   const matrix = (
     <div className="ch-matrix" style={{ gridTemplateColumns: `72px repeat(${s.colours.length}, 1fr)` }}>
       <span className="ch-matrix-head" title="Text colour (rows) on background (columns)">Aa ↓ on →</span>
-      {s.colours.map((b, j) => <span key={`h${j}`} className="ch-matrix-head" style={{ background: b, color: readable(b) }}>{b}</span>)}
+      {s.colours.map((b, j) => { const sb = simulate(b, s.vision); return <span key={`h${j}`} className="ch-matrix-head" style={{ background: sb, color: readable(sb) }}>{b}</span>; })}
       {s.colours.map((f, i) => (
         <div key={`r${i}`} style={{ display: 'contents' }}>
-          <span className="ch-matrix-head" style={{ background: f, color: readable(f) }}>{f}</span>
+          <span className="ch-matrix-head" style={{ background: simulate(f, s.vision), color: readable(simulate(f, s.vision)) }}>{f}</span>
           {s.colours.map((b, j) => {
             const r = contrast(f, b), g = grade(r);
             return (
-              <div key={j} className={`ch-cell${i === j ? ' same' : ''}`} style={{ background: b, color: f }}>
+              <div key={j} className={`ch-cell${i === j ? ' same' : ''}`} style={{ background: simulate(b, s.vision), color: simulate(f, s.vision) }}>
                 {i === j ? null : <><b>Aa</b><small>{r.toFixed(2)} · {g}</small></>}
               </div>
             );
@@ -300,7 +324,33 @@ export default function ChromaApp() {
               <Slider label="Colourfulness" value={s.chroma} min={0} max={0.32} step={0.005} onChange={(v) => style({ chroma: v })} format={(v) => `C ${v.toFixed(3)}`} hint="OKLCH chroma. Pulled in where the screen can’t show it." />
               <Slider label="Darkest" value={s.light[0]} min={0} max={1} step={0.01} onChange={(v) => style({ light: [v, s.light[1]] })} format={(v) => `L ${Math.round(v * 100)}`} />
               <Slider label="Lightest" value={s.light[1]} min={0} max={1} step={0.01} onChange={(v) => style({ light: [s.light[0], v] })} format={(v) => `L ${Math.round(v * 100)}`} />
+              {s.rule === 'analogous' || s.rule === 'split' ? <Slider label="Hue spread" value={s.spread} min={0.2} max={2.5} step={0.05} onChange={(v) => style({ spread: v })} format={(v) => `${v.toFixed(2)}×`} hint="How far apart the neighbouring hues sit." /> : null}
+              <Slider label="Hue drift" value={s.jitter} min={0} max={90} step={1} onChange={(v) => style({ jitter: v })} format={(v) => `±${Math.round(v / 2)}°`} hint="Random hue change on every colour. 0 keeps the rule exact." />
+              <Slider label="Neutrals" value={s.neutrals} min={0} max={1} step={0.01} onChange={(v) => style({ neutrals: v })} format={(v) => `${Math.round(v * 100)}%`} hint="Share of colours made nearly grey, to calm a loud palette." />
               <Button block variant="primary" icon={<IconDice />} onClick={roll}>Generate</Button>
+            </Panel>
+            <Panel title="Edit colour" icon={<IconPencil />}>
+              <div className="field ch-pickrow">
+                <div className="field-head"><span className="field-label">Colour</span></div>
+                <Segmented<string> size="sm" value={String(selI)} onChange={(v) => setSel(Number(v))} label="Colour" options={s.colours.map((c, i) => ({ value: String(i), label: <span className="ch-pick"><i style={{ background: c }} />{i + 1}</span> }))} />
+              </div>
+              <Slider label="Lightness" value={selLch.l} min={0} max={1} step={0.005} onChange={(v) => editLch({ l: v })} format={(v) => `L ${(v * 100).toFixed(1)}`} />
+              <Slider label="Chroma" value={selLch.c} min={0} max={0.37} step={0.002} onChange={(v) => editLch({ c: v })} format={(v) => `C ${v.toFixed(3)}`} />
+              <Slider label="Hue" value={selLch.h} min={0} max={360} step={0.5} onChange={(v) => editLch({ h: v })} format={(v) => `${v.toFixed(1)}°`} />
+              <p className="field-hint">Click a swatch to pick it. Editing locks the colour so Generate keeps it.</p>
+            </Panel>
+            <Panel title="Arrange and check" icon={<IconLayers />} defaultOpen={false}>
+              <div className="field">
+                <div className="field-head"><span className="field-label">Sort</span></div>
+                <div className="tshell-row">
+                  <Button size="sm" onClick={() => sortBy('l')}>Lightness</Button>
+                  <Button size="sm" onClick={() => sortBy('h')}>Hue</Button>
+                  <Button size="sm" onClick={() => sortBy('c')}>Chroma</Button>
+                  <Button size="sm" onClick={() => sortBy('rev')}>Reverse</Button>
+                </div>
+              </div>
+              <Select<Vision> label="See it as" value={s.vision} onChange={(vision) => style({ vision })} options={[{ value: 'normal', label: 'Normal vision' }, { value: 'protan', label: 'Protanopia (no red cones)' }, { value: 'deutan', label: 'Deuteranopia (no green cones)' }, { value: 'tritan', label: 'Tritanopia (no blue cones)' }, { value: 'grey', label: 'Greyscale' }]} />
+              <p className="field-hint">Changes only the preview, so you can check the colours still read apart. Exports keep the real colours.</p>
             </Panel>
             <Panel title="Suite palette" icon={<IconPalette />}>
               <div className="field">
@@ -327,7 +377,7 @@ export default function ChromaApp() {
       status={{
         name: s.name || 'Palette',
         blurb: s.colours.join('  '),
-        meta: `${s.locked.filter(Boolean).length} locked · ${rule.label}`,
+        meta: `${s.locked.filter(Boolean).length} locked · ${rule.label}${s.vision !== 'normal' ? ' · simulated vision' : ''}`,
       }}
     >
       <ExportDialog<ExportKind>

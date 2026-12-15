@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createEngine, type GlyphEngine } from './engine';
-import { FONT_STACKS, PRESETS, applyPreset, sanitize, type Font, type Mode, type Settings, type Shape } from './state';
+import { FONT_STACKS, PRESETS, applyPreset, sanitize, type Align, type Font, type Mode, type Settings, type Shape } from './state';
 import { ShellGroup, ShellItem, ToolShell } from '../../suite/ToolShell';
 import { ExportDialog, PaletteSwatches, clock } from '../../suite/ToolWidgets';
 import { useToolCommands } from '../../suite/commands';
@@ -237,6 +237,11 @@ export default function GlyphApp() {
               <Switch label="Italic" checked={s.italic} onChange={(v) => style({ italic: v })} />
               <Slider label="Tracking" value={s.tracking} min={-0.15} max={1} step={0.01} onChange={(v) => style({ tracking: v })} format={(v) => `${v.toFixed(2)} em`} />
               <Slider label="Leading" value={s.leading} min={0.6} max={2} step={0.01} onChange={(v) => style({ leading: v })} />
+              <Slider label="Size" value={s.scale} min={0.2} max={1.3} step={0.01} onChange={(v) => style({ scale: v })} format={(v) => `${Math.round(v * 100)}%`} hint="100% fills the frame. Bigger crops the letters." />
+              <div className="field">
+                <div className="field-head"><span className="field-label">Align</span></div>
+                <Segmented<Align> value={s.align} onChange={(align) => style({ align })} label="Align" options={[{ value: 'left', label: 'Left' }, { value: 'center', label: 'Centre' }, { value: 'right', label: 'Right' }]} />
+              </div>
             </Panel>
             <Panel title="Look" icon={<IconSliders />}>
               {s.mode === 'swarm' ? (
@@ -255,7 +260,16 @@ export default function GlyphApp() {
               {s.mode !== 'dots' && s.mode !== 'swarm' ? (
                 <Slider label={s.mode === 'slice' ? 'Shift' : s.mode === 'flow' ? 'Swirl' : s.mode === 'rings' ? 'Reach' : 'Wobble'} value={s.amp} min={0} max={1} step={0.01} onChange={(v) => update({ amp: v })} hint={s.mode === 'rings' ? 'How far the rings spread beyond the letters. 0 keeps them inside.' : undefined} />
               ) : null}
+              {s.mode === 'dots' ? <Slider label="Jitter" value={s.jitter} min={0} max={1} step={0.01} onChange={(v) => update({ jitter: v })} format={(v) => `${Math.round(v * 100)}%`} hint="Nudges every mark off the grid, from the seed." /> : null}
+              {s.mode === 'dots' && s.animate ? <Slider label="Pulse" value={s.pulse} min={0} max={1} step={0.01} onChange={(v) => update({ pulse: v })} format={(v) => `${Math.round(v * 100)}%`} hint="How much the dots swell and shrink as the wave passes." /> : null}
+              {s.mode === 'swarm' ? (
+                <>
+                  <Slider label="Push" value={s.push} min={0} max={4} step={0.05} onChange={(v) => update({ push: v })} format={(v) => `${v.toFixed(2)}×`} hint="How hard the pointer shoves the particles, and how far it reaches." />
+                  <Slider label="Spring" value={s.spring} min={0.1} max={4} step={0.05} onChange={(v) => update({ spring: v })} format={(v) => `${v.toFixed(2)}×`} hint="How quickly they snap back into the letters." />
+                </>
+              ) : null}
               {s.mode === 'hatch' ? <Switch label="Cross-hatch the cores" checked={s.cross} onChange={(v) => update({ cross: v })} /> : null}
+              {s.mode !== 'swarm' ? <Switch label="Outline" checked={s.outline} onChange={(v) => update({ outline: v })} hint="Draws the letter edges as one more line." /> : null}
               {s.mode !== 'swarm' ? <Switch label="Invert" checked={s.invert} onChange={(v) => update({ invert: v })} hint="Draw the space around the letters instead." /> : null}
               {s.mode !== 'swarm' ? <Slider label="Speed" value={s.speed} min={0} max={3} step={0.01} onChange={(v) => style({ speed: v })} /> : null}
             </Panel>

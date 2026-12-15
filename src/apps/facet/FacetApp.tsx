@@ -7,7 +7,7 @@
 // ---------------------------------------------------------------------------
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createEngine, type FacetEngine } from './engine';
-import { PRESETS, applyPreset, sanitize, type Frame, type Layout, type Look, type Settings } from './state';
+import { PRESETS, applyPreset, sanitize, type DotShape, type Frame, type Layout, type Look, type Settings } from './state';
 import { ShellGroup, ShellItem, ToolShell } from '../../suite/ToolShell';
 import { ExportDialog, PaletteSwatches } from '../../suite/ToolWidgets';
 import { useToolCommands } from '../../suite/commands';
@@ -238,7 +238,19 @@ export default function FacetApp() {
               ) : null}
               {s.look === 'mosaic' ? <Slider label="Gap" value={s.gap} min={0} max={20} step={0.1} onChange={(v) => style({ gap: v })} /> : null}
               {s.look === 'glass' || s.look === 'cells' || s.look === 'mesh' ? <Slider label="Line" value={s.line} min={0.2} max={12} step={0.1} onChange={(v) => style({ line: v })} /> : null}
-              {s.look === 'stipple' ? <Slider label="Dot size" value={s.dot} min={0.3} max={10} step={0.1} onChange={(v) => style({ dot: v })} /> : null}
+              {s.look === 'stipple' ? (
+                <>
+                  <div className="field">
+                    <div className="field-head"><span className="field-label">Mark</span></div>
+                    <Segmented<DotShape> value={s.dotShape} onChange={(dotShape) => style({ dotShape })} label="Mark" options={[{ value: 'circle', label: 'Dot' }, { value: 'square', label: 'Square' }, { value: 'dash', label: 'Dash' }]} />
+                  </div>
+                  <Slider label="Dot size" value={s.dot} min={0.3} max={10} step={0.1} onChange={(v) => style({ dot: v })} />
+                  <Slider label="Size from darkness" value={s.dotVar} min={0} max={1} step={0.01} onChange={(v) => style({ dotVar: v })} format={(v) => `${Math.round(v * 100)}%`} hint="With a photo: dark areas get bigger marks. 0 keeps every mark the same." />
+                </>
+              ) : null}
+              {s.look === 'mosaic' || s.look === 'glass' || s.look === 'cells' ? <Slider label="Rounding" value={s.round} min={0} max={1} step={0.01} onChange={(v) => style({ round: v })} format={(v) => `${Math.round(v * 100)}%`} hint="Softens the corners: tiles become pebbles." /> : null}
+              {s.look === 'mosaic' || s.look === 'glass' || s.look === 'lowpoly' ? <Slider label="Shading" value={s.shade} min={0} max={1} step={0.01} onChange={(v) => style({ shade: v })} format={(v) => `${Math.round(v * 100)}%`} hint="Each cell a little lighter or darker." /> : null}
+              {s.look === 'mosaic' || s.look === 'glass' || s.look === 'cells' ? <Switch label="Seed points" checked={s.points} onChange={(v) => style({ points: v })} hint="Dots in the accent colour where each cell grew from." /> : null}
               <Slider label="Drift" value={s.drift} min={0} max={1} step={0.01} onChange={(v) => style({ drift: v })} hint="Points wander and the cells follow. Screen only." />
             </Panel>
           </>
