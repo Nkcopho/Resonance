@@ -195,6 +195,208 @@ const mirror: Scene = (c) => {
   }
 };
 
+
+/** spectrum bars from the centre line, mirrored left-right and up-down */
+const bars: Scene = (c) => {
+  const { g, f, p } = c;
+  const n = 12 + Math.round(p.shape * 52);
+  const half = c.w * 0.45;
+  const bw = half / n;
+  const H = c.h * 0.42;
+  for (let i = 0; i < n; i++) {
+    const v = Math.min(1, f.spec[Math.floor((i / n) * 100)] * p.gain);
+    const hgt = Math.max(c.dpr, v * H);
+    g.fillStyle = colour(c, v);
+    const wbar = Math.max(1, bw * 0.62);
+    for (const side of [-1, 1]) {
+      const x = c.w / 2 + side * (i + 0.5) * bw - wbar / 2;
+      g.fillRect(x, c.h / 2 - hgt, wbar, hgt * 2);
+    }
+  }
+  g.fillStyle = f.pulse > 0.4 ? c.pal.accent : c.pal.ink;
+  g.fillRect(c.w * 0.05, c.h / 2 - p.weight * c.dpr * 0.5, c.w * 0.9, p.weight * c.dpr);
+};
+
+function makeOrbits(): Scene {
+  const ang = new Float32Array(12).map(() => Math.random() * TAU);
+  return (c) => {
+    const { g, f, p } = c;
+    const R = Math.min(c.w, c.h) * 0.46;
+    const n = 9;
+    const ecc = 0.35 + p.shape * 0.65;
+    g.lineWidth = p.weight * c.dpr * 0.6;
+    for (let i = 0; i < n; i++) {
+      const band = f.spec[Math.floor((i / n) * 110)] * p.gain;
+      ang[i] += (0.004 + band * 0.05) * (i % 2 ? -1 : 1) * (1 + (n - i) * 0.1);
+      const r = R * (0.15 + (i / n) * 0.85) * (1 + band * 0.12);
+      const tilt = (i / n) * Math.PI;
+      g.save();
+      g.translate(c.w / 2, c.h / 2);
+      g.rotate(tilt + c.t * 0.02);
+      g.strokeStyle = withAlpha(c.pal.ink, 0.25);
+      g.beginPath();
+      g.ellipse(0, 0, r, r * ecc, 0, 0, TAU);
+      g.stroke();
+      symmetric({ ...c, w: 0, h: 0 }, Math.max(1, Math.min(4, p.sym)), () => {
+        const x = Math.cos(ang[i]) * r, y = Math.sin(ang[i]) * r * ecc;
+        g.fillStyle = colour(c, Math.min(1, band));
+        g.beginPath();
+        g.arc(x, y, (2 + band * 10) * c.dpr * (p.weight / 1.6), 0, TAU);
+        g.fill();
+      });
+      g.restore();
+    }
+    g.fillStyle = f.pulse > 0.3 ? c.pal.accent : c.pal.ink;
+    g.beginPath();
+    g.arc(c.w / 2, c.h / 2, R * (0.05 + f.bass * 0.06 * p.gain), 0, TAU);
+    g.fill();
+  };
+}
+
+function makeRain(): Scene {
+  const N = 400;
+  const P = new Float32Array(N * 3); // x, y (0..1), speed
+  for (let i = 0; i < N; i++) { P[i * 3] = Math.random(); P[i * 3 + 1] = Math.random(); P[i * 3 + 2] = 0.3 + Math.random(); }
+  const splash: number[] = [];
+  return (c) => {
+    const { g, f, p } = c;
+    const wind = (p.shape - 0.5) * 1.2;
+    const live = Math.min(N, Math.floor(N * (0.15 + Math.min(1, f.treble * p.gain * 2.5))));
+    const len = c.h * (0.02 + f.level * 0.12 * p.gain);
+    g.lineWidth = p.weight * c.dpr * 0.7;
+    g.lineCap = 'round';
+    g.strokeStyle = c.pal.ink;
+    g.beginPath();
+    for (let i = 0; i < N; i++) {
+      const o = i * 3;
+      P[o + 1] += 0.006 * P[o + 2] * (1 + f.level * 3 * p.gain);
+      P[o] += 0.006 * P[o + 2] * wind;
+      if (P[o + 1] > 1) {
+        if (f.pulse > 0.6 && splash.length < 120) splash.push(P[o] * c.w, c.h * 0.96, 0);
+        P[o + 1] -= 1; P[o] = Math.random();
+      }
+      P[o] = ((P[o] % 1) + 1) % 1;
+      if (i >= live) continue;
+      const x = P[o] * c.w, y = P[o + 1] * c.h;
+      g.moveTo(x, y);
+      g.lineTo(x - wind * len * P[o + 2], y - len * P[o + 2]);
+    }
+    g.stroke();
+    // splashes: rings that widen and fade
+    g.strokeStyle = c.pal.accent;
+    for (let i = splash.length - 3; i >= 0; i -= 3) {
+      splash[i + 2] += 0.05;
+      const t = splash[i + 2];
+      if (t >= 1) { splash.splice(i, 3); continue; }
+      g.globalAlpha = (1 - t) * p.accent;
+      g.beginPath();
+      g.ellipse(splash[i], splash[i + 1], t * 40 * c.dpr, t * 10 * c.dpr, 0, 0, TAU);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+  };
+}
+
+/** a mesh seen from above, rings of the spectrum pushing it out from the centre */
+const grid: Scene = (c) => {
+  const { g, f, p } = c;
+  const n = 10 + Math.round(p.shape * 30);
+  const S = Math.max(c.w, c.h) * 0.55;
+  const step = (2 * S) / n;
+  const maxR = Math.hypot(S, S);
+  const warp = (x: number, y: number): [number, number] => {
+    const r = Math.hypot(x, y) + 1e-6;
+    const band = f.spec[Math.min(110, Math.floor((r / maxR) * 110))] * p.gain;
+    const push = band * step * 1.6 * Math.sin(r / step - c.t * 3) * Math.min(1, r / (step * 3));
+    const tw = Math.sin(r * 0.004 - c.t) * 0.04 * p.sym;
+    const k = (r + push) / r;
+    const cs = Math.cos(tw), sn = Math.sin(tw);
+    return [c.w / 2 + (x * cs - y * sn) * k, c.h / 2 + (x * sn + y * cs) * k];
+  };
+  g.lineWidth = p.weight * c.dpr * 0.6;
+  g.strokeStyle = c.pal.ink;
+  g.beginPath();
+  for (let a = 0; a <= n; a++) {
+    for (let dir = 0; dir < 2; dir++) {
+      for (let b = 0; b <= n * 2; b++) {
+        const u = -S + a * step, v = -S + (b / 2) * step;
+        const [x, y] = dir ? warp(v, u) : warp(u, v);
+        if (b) g.lineTo(x, y); else g.moveTo(x, y);
+      }
+    }
+  }
+  g.stroke();
+  if (f.pulse > 0.2) {
+    g.strokeStyle = withAlpha(c.pal.accent, f.pulse * p.accent);
+    g.lineWidth = p.weight * c.dpr * 1.4;
+    g.beginPath();
+    g.arc(c.w / 2, c.h / 2, (1 - f.pulse) * S, 0, TAU);
+    g.stroke();
+  }
+};
+
+/** rose curves r = cos(kθ), opened by the bass, layered by the mids */
+const bloom: Scene = (c) => {
+  const { g, f, p } = c;
+  const R = Math.min(c.w, c.h) * 0.44;
+  const k = Math.max(2, p.sym);
+  const layers = 4;
+  const sharp = 0.3 + p.shape * 2.2;
+  g.lineWidth = p.weight * c.dpr;
+  g.lineJoin = 'round';
+  for (let l = 0; l < layers; l++) {
+    const band = [f.bass, f.mid, f.treble, f.level][l] * p.gain;
+    const size = R * (0.45 + l * 0.17) * (0.7 + Math.min(1.2, band) * 0.5);
+    const rot = c.t * 0.15 * (l % 2 ? -1 : 1) + l * 0.4;
+    g.strokeStyle = l === 0 && f.pulse > 0.3 ? c.pal.accent : withAlpha(colour(c, Math.min(1, band)), 1 - l * 0.18);
+    g.beginPath();
+    const N = 360;
+    for (let i = 0; i <= N; i++) {
+      const th = (i / N) * TAU;
+      const cs = Math.cos(k * th);
+      const r = size * Math.sign(cs) * Math.pow(Math.abs(cs), 1 / sharp) * (1 + f.wave[(i * 3) % 512] * 0.08 * p.gain);
+      const x = c.w / 2 + Math.cos(th + rot) * r, y = c.h / 2 + Math.sin(th + rot) * r;
+      if (i) g.lineTo(x, y); else g.moveTo(x, y);
+    }
+    g.stroke();
+  }
+};
+
+function makeWeb(): Scene {
+  const N = 90;
+  const P = new Float32Array(N * 4);
+  for (let i = 0; i < N; i++) { P[i * 4] = Math.random(); P[i * 4 + 1] = Math.random(); P[i * 4 + 2] = (Math.random() - 0.5) * 0.002; P[i * 4 + 3] = (Math.random() - 0.5) * 0.002; }
+  return (c) => {
+    const { g, f, p } = c;
+    const sp = 1 + f.mid * 4 * p.gain;
+    for (let i = 0; i < N; i++) {
+      const o = i * 4;
+      P[o] += P[o + 2] * sp; P[o + 1] += P[o + 3] * sp;
+      if (f.beat) { P[o + 2] += (Math.random() - 0.5) * 0.002; P[o + 3] += (Math.random() - 0.5) * 0.002; }
+      P[o + 2] *= 0.995; P[o + 3] *= 0.995;
+      if (Math.hypot(P[o + 2], P[o + 3]) < 0.0004) { P[o + 2] += (Math.random() - 0.5) * 0.0008; P[o + 3] += (Math.random() - 0.5) * 0.0008; }
+      if (P[o] < 0 || P[o] > 1) P[o + 2] *= -1;
+      if (P[o + 1] < 0 || P[o + 1] > 1) P[o + 3] *= -1;
+      P[o] = Math.min(1, Math.max(0, P[o])); P[o + 1] = Math.min(1, Math.max(0, P[o + 1]));
+    }
+    const reach = Math.min(c.w, c.h) * (0.08 + p.shape * 0.2) * (0.6 + Math.min(1.5, f.level * p.gain) * 0.8);
+    g.lineWidth = p.weight * c.dpr * 0.5;
+    for (let i = 0; i < N; i++) {
+      const ax = P[i * 4] * c.w, ay = P[i * 4 + 1] * c.h;
+      for (let j = i + 1; j < N; j++) {
+        const bx = P[j * 4] * c.w, by = P[j * 4 + 1] * c.h;
+        const d = Math.hypot(ax - bx, ay - by);
+        if (d > reach) continue;
+        const a = 1 - d / reach;
+        g.strokeStyle = withAlpha(a > 1 - p.accent * 0.4 && f.pulse > 0.2 ? c.pal.accent : c.pal.ink, a);
+        g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+      }
+      g.fillStyle = c.pal.ink;
+      g.beginPath(); g.arc(ax, ay, (1.5 + f.treble * 4 * p.gain) * c.dpr, 0, TAU); g.fill();
+    }
+  };
+}
+
 export interface EncoreEngine {
   set(s: Settings): void;
   flash(): void;
@@ -211,7 +413,7 @@ export function createEngine(host: HTMLElement): EncoreEngine {
   const buf = document.createElement('canvas');
   const bg = buf.getContext('2d', { alpha: false })!;
   const analyser = createAnalyser();
-  const scenes: Record<SceneId, Scene> = { halo, scope, ridges: makeRidges(), swarm: makeSwarm(), tunnel: makeTunnel(), mirror };
+  const scenes: Record<SceneId, Scene> = { halo, scope, ridges: makeRidges(), swarm: makeSwarm(), tunnel: makeTunnel(), mirror, bars, orbits: makeOrbits(), rain: makeRain(), grid, bloom, web: makeWeb() };
   let s: Settings | null = null;
   let raf = 0, last = performance.now(), t0 = last;
   let flash = 0;

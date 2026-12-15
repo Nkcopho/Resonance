@@ -4,7 +4,7 @@
 // ---------------------------------------------------------------------------
 import { clamp, mergeKnown } from '../../shared/share';
 
-export type SceneId = 'halo' | 'scope' | 'ridges' | 'swarm' | 'tunnel' | 'mirror';
+export type SceneId = 'halo' | 'scope' | 'ridges' | 'swarm' | 'tunnel' | 'mirror' | 'bars' | 'orbits' | 'rain' | 'grid' | 'bloom' | 'web';
 
 export const SCENES: { id: SceneId; name: string; blurb: string; shape: string }[] = [
   { id: 'halo', name: 'Halo', blurb: 'The spectrum as a ring of rays', shape: 'Ray spread' },
@@ -13,6 +13,12 @@ export const SCENES: { id: SceneId; name: string; blurb: string; shape: string }
   { id: 'swarm', name: 'Swarm', blurb: 'Particles that burst on every beat', shape: 'Swirl' },
   { id: 'tunnel', name: 'Tunnel', blurb: 'Polygons rushing toward you', shape: 'Sides' },
   { id: 'mirror', name: 'Mirror', blurb: 'A kaleidoscope of the waveform', shape: 'Curl' },
+  { id: 'bars', name: 'Bars', blurb: 'Spectrum bars mirrored from the centre line', shape: 'Bar count' },
+  { id: 'orbits', name: 'Orbits', blurb: 'A planet per band, swinging out with its loudness', shape: 'Ellipse' },
+  { id: 'rain', name: 'Rain', blurb: 'Streaks that pour with the highs and splash on beats', shape: 'Wind' },
+  { id: 'grid', name: 'Grid', blurb: 'A mesh rippled by the spectrum from the centre', shape: 'Density' },
+  { id: 'bloom', name: 'Bloom', blurb: 'Rose curves that open with the bass', shape: 'Petal shape' },
+  { id: 'web', name: 'Web', blurb: 'Drifting points that link up as the sound swells', shape: 'Reach' },
 ];
 
 export interface Params {

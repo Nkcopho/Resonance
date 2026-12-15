@@ -27,6 +27,9 @@ import { midiBus, matches, midiLabel, type MidiMap, type MidiStatus } from '../.
 import { canRecord, canvasToPng, recordCanvas, type Recording } from '../../shared/recorder';
 import './encore.css';
 
+/** number keys 1–9 then 0 pick the first ten scenes */
+const sceneKey = (i: number) => (i < 9 ? String(i + 1) : i === 9 ? '0' : undefined);
+
 const TOOL_ID = 'encore';
 type Source = 'demo' | 'mic' | 'file';
 type ExportKind = 'png' | 'video';
@@ -196,7 +199,7 @@ export default function EncoreApp() {
   const live = useRef({ saveToGallery, cycle, startRec, stopRec, rec, perform });
   live.current = { saveToGallery, cycle, startRec, stopRec, rec, perform };
   useHotkeys({
-    ...Object.fromEntries(SCENES.map((x, i) => [String(i + 1), () => setScene(x.id)])),
+    ...Object.fromEntries(SCENES.slice(0, 10).map((x, i) => [sceneKey(i)!, () => setScene(x.id)])),
     '[': () => cycle(-1),
     ']': () => cycle(1),
     f: () => eng.current?.flash(),
@@ -218,7 +221,7 @@ export default function EncoreApp() {
     { id: 'en:midi', group: 'Encore', label: 'Connect MIDI', keywords: 'controller knobs learn', run: () => void connectMidi() },
     { id: 'en:fav', group: 'Encore', label: 'Save to gallery', kbd: 'H', run: () => live.current.saveToGallery() },
     { id: 'en:rec', group: 'Export', label: 'Start or stop recording', keywords: 'video webm', kbd: 'V', run: () => (live.current.rec ? void live.current.stopRec() : live.current.startRec()) },
-    ...SCENES.map((x, i) => ({ id: `en:s:${x.id}`, group: 'Scenes', label: `Scene: ${x.name}`, keywords: x.blurb, kbd: String(i + 1), run: () => setScene(x.id) })),
+    ...SCENES.map((x, i) => ({ id: `en:s:${x.id}`, group: 'Scenes', label: `Scene: ${x.name}`, keywords: x.blurb, kbd: sceneKey(i), run: () => setScene(x.id) })),
     ...PALETTES.map((p) => ({ id: `en:pal:${p.id}`, group: 'Palette', label: `Palette: ${p.name}`, run: () => setS((cur) => ({ ...cur, pal: p.id })) })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [setScene]);
@@ -293,7 +296,7 @@ export default function EncoreApp() {
         content: (
           <div className="tshell-list" style={{ paddingTop: 8 }}>
             <ShellGroup title="Scenes">
-              {SCENES.map((x, i) => <ShellItem key={x.id} on={s.scene === x.id} code={String(i + 1)} name={x.name} blurb={x.blurb} onClick={() => setScene(x.id)} />)}
+              {SCENES.map((x, i) => <ShellItem key={x.id} on={s.scene === x.id} code={sceneKey(i)} name={x.name} blurb={x.blurb} onClick={() => setScene(x.id)} />)}
             </ShellGroup>
             <ShellGroup title="Sound">
               <div className="tshell-meter" aria-hidden="true" style={{ padding: '0 8px' }}>
