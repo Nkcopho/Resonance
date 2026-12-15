@@ -39,4 +39,7 @@
   content, not layout.
 - Shared engines: `src/shared/gl.ts` (WebGL2), `plot.ts` (polylines, SVG in
   and out, path ordering, paper sizes, G-code), `midi.ts` (MIDI learn),
-  `recorder.ts` (WebM), `share.ts` (share links and saved sessions).
+  `recorder.ts` (WebM), `share.ts` (share links and saved sessions),
+  `random.ts` (seeded rng, noise), `image.ts` (open, drop or paste a picture).
+- Palettes: `shared/palettes.ts` holds the built-ins plus the person's own
+  (ids `u-…`, added from Chroma); `PaletteSwatches` shows both.

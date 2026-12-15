@@ -155,3 +155,15 @@
 .tshell .tool-toolbar { overflow-x: auto; scrollbar-width: none; }
 .tshell .tool-toolbar::-webkit-scrollbar { display: none; }
 .tshell .tool-toolbar > * { flex-shrink: 0; }
+
+/* ---------- text fields in the inspector (grammars, type, hex values) ---------- */
+textarea.input { height: auto; min-height: 76px; padding: 6px 11px; resize: vertical; line-height: 1.5; }
+.input.mono, textarea.input.mono { font-family: var(--font-mono); font-size: var(--fs-sm); }
+.tshell-error { display: block; margin-top: 4px; font-size: var(--fs-sm); color: var(--c-error); line-height: 1.5; }
+.tshell-row { display: flex; gap: 8px; align-items: center; }
+.tshell-row > * { flex: 1; min-width: 0; }
+/* six or more choices: segmented in rows of three */
+.tshell-pad.seg-grid3 .seg { display: grid; grid-template-columns: repeat(3, 1fr); }
+/* per-item actions in a panel header (Static's effect stack) */
+.st-fx-actions { display: inline-flex; align-items: center; gap: 2px; }
+.st-fx-actions .switch { margin-left: 6px; }
