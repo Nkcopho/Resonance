@@ -8,6 +8,7 @@
 // ---------------------------------------------------------------------------
 import { createGL, createTarget, deleteTarget, fitCanvas, hexToRgb, mustCompile, renderToCanvas, type GL, type Target } from '../../shared/gl';
 import { getPalette } from '../../shared/palettes';
+import { fxPalette, makeRamp, rampStops, RAMP_GLSL } from '../../shared/colour';
 import { PRESETS, type Look, type SeedKind, type Settings } from './state';
 
 const HEAD = `#version 300 es
@@ -59,14 +60,16 @@ const SEED = HEAD + HASH + `
 uniform float uSeed;
 uniform int uKind;
 uniform float uAspect;
+uniform vec2 uOn; // the reacting state for this feed and kill
+uniform float uDensity, uScale;
 void main() {
   vec2 p = vec2(vUv.x * uAspect, vUv.y);
   vec2 s = vec2(uSeed * 0.0137, uSeed * 0.0071);
   float on = 0.0;
   if (uKind == 0) {
-    vec2 g = p * 10.0;
+    vec2 g = p * uScale;
     vec2 cell = floor(g);
-    if (hash(cell + s) < 0.22 && length(fract(g) - 0.5 - (vec2(hash(cell + s + 3.1), hash(cell + s + 7.7)) - 0.5) * 0.4) < 0.18) on = 1.0;
+    if (hash(cell + s) < uDensity && length(fract(g) - 0.5 - (vec2(hash(cell + s + 3.1), hash(cell + s + 7.7)) - 0.5) * 0.4) < 0.18) on = 1.0;
   } else if (uKind == 1) {
     vec2 d = p - vec2(uAspect * 0.5, 0.5);
     if (max(abs(d.x), abs(d.y)) < 0.05) on = 1.0;
@@ -74,29 +77,33 @@ void main() {
     float r = length(p - vec2(uAspect * 0.5, 0.5));
     if (abs(r - 0.28) < 0.01 || abs(r - 0.12) < 0.008) on = 1.0;
   } else if (uKind == 3) {
-    if (hash(floor(vUv * 90.0) + s) > 0.82) on = 1.0;
+    if (hash(floor(p * uScale * 4.0) + s) > 1.0 - uDensity * 1.36) on = 1.0;
   } else {
     float w = sin(p.x * 46.0 + sin(p.y * 6.0 + s.x) * 2.0);
     if (w > 0.94) on = 1.0;
   }
   // a whisper of noise breaks perfect symmetry so patterns can develop
   float jitter = (hash(vUv * 731.0 + s) - 0.5) * 0.02;
-  o = on > 0.5 ? vec4(0.5 + jitter, 0.25 + jitter, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);
+  o = on > 0.5 ? vec4(uOn.x + jitter, uOn.y + jitter, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);
 }`;
 
 const COPY = HEAD + `
 uniform sampler2D uState;
 void main() { o = texture(uState, vUv); }`;
 
-const RENDER = HEAD + `
+const RENDER = HEAD + RAMP_GLSL + `
 uniform sampler2D uState;
+uniform float uFxOn;
 uniform vec2 uTexel;
-uniform vec3 uBg, uInk, uAcc;
-uniform float uLevel, uAccent;
+uniform vec3 uBg, uInkP, uAcc;
+uniform float uLevel, uAccent, uSoft, uDepth;
+uniform vec2 uLight;
 uniform int uLook;
 float V(vec2 uv) { return texture(uState, uv).g; }
 void main() {
   float v = V(vUv);
+  // with colour effects on, the ink follows the ramp by concentration
+  vec3 uInk = uFxOn > 0.5 ? ramp(v * 2.2) : uInkP;
   vec3 col;
   if (uLook == 1) {
     float w = max(fwidth(v), 1e-4) * 1.1;
@@ -106,8 +113,8 @@ void main() {
   } else if (uLook == 2) {
     float gx = V(vUv + vec2(uTexel.x, 0.0)) - V(vUv - vec2(uTexel.x, 0.0));
     float gy = V(vUv + vec2(0.0, uTexel.y)) - V(vUv - vec2(0.0, uTexel.y));
-    vec3 nrm = normalize(vec3(-gx * 9.0, -gy * 9.0, 1.0));
-    vec3 L = normalize(vec3(-0.5, 0.6, 0.65));
+    vec3 nrm = normalize(vec3(-gx * uDepth, -gy * uDepth, 1.0));
+    vec3 L = normalize(vec3(uLight * 0.78, 0.65));
     float diff = max(dot(nrm, L), 0.0);
     float spec = pow(max(dot(reflect(-L, nrm), vec3(0.0, 0.0, 1.0)), 0.0), 24.0);
     float t = smoothstep(uLevel - 0.15, uLevel + 0.1, v);
@@ -115,7 +122,7 @@ void main() {
     base = mix(base, uAcc, smoothstep(0.3, 0.45, v) * uAccent);
     col = base * (0.45 + 0.7 * diff) + spec * 0.35;
   } else {
-    float t = smoothstep(uLevel - 0.12, uLevel + 0.12, v);
+    float t = smoothstep(uLevel - uSoft, uLevel + uSoft, v);
     col = mix(uBg, uInk, t);
     float band = exp(-pow((v - uLevel - 0.06) / 0.035, 2.0));
     col = mix(col, uAcc, band * uAccent * 0.85);
@@ -127,6 +134,20 @@ void main() {
 const PROBE = HEAD + `
 uniform sampler2D uState;
 void main() { float v = texture(uState, vUv).g; o = vec4(v * 2.0, fract(v * 510.0), 0.0, 1.0); }`;
+
+/**
+ * The seeded cells start on the reacting ("red") steady state for this feed
+ * and kill, u·v = F + k and u·v² = F(1 − u). The classic fixed seed
+ * (u 0.5, v 0.25) sits below it at high feed, so regimes like Worms and
+ * Bubbles starved and the plate went blank.
+ */
+function seedState(f: number, k: number, map: boolean): [number, number] {
+  if (map) return [0.5, 0.25];
+  const d = 1 - (4 * (f + k) ** 2) / f;
+  if (d < 0) return [0.5, 0.25];
+  const u = (1 - Math.sqrt(d)) / 2;
+  return [u, Math.min(1, (f + k) / u)];
+}
 
 const SEED_IDS: Record<SeedKind, number> = { spots: 0, centre: 1, ring: 2, noise: 3, stripes: 4 };
 const LOOK_IDS: Record<Look, number> = { smooth: 0, contour: 1, relief: 2 };
@@ -190,6 +211,10 @@ export function createEngine(host: HTMLElement, opts: { onTick?: () => void } = 
     gl.uniform1f(U(P.seed, 'uSeed'), (s.seed % 100000) + 1);
     gl.uniform1i(U(P.seed, 'uKind'), SEED_IDS[s.seedKind]);
     gl.uniform1f(U(P.seed, 'uAspect'), a.w / a.h);
+    const [u0, v0] = seedState(s.f, s.k, s.preset === 'map');
+    gl.uniform2f(U(P.seed, 'uOn'), u0, v0);
+    gl.uniform1f(U(P.seed, 'uDensity'), s.density);
+    gl.uniform1f(U(P.seed, 'uScale'), s.seedScale);
     gl.bindFramebuffer(gl.FRAMEBUFFER, a.fb);
     gl.viewport(0, 0, a.w, a.h);
     ctx.quad();
@@ -226,7 +251,9 @@ export function createEngine(host: HTMLElement, opts: { onTick?: () => void } = 
     const preset = PRESETS.find((p) => p.id === s!.preset);
     gl.useProgram(P.update);
     gl.uniform2f(U(P.update, 'uTexel'), 1 / a.w, 1 / a.h);
-    gl.uniform1f(U(P.update, 'uF'), s.f);
+    // drift swings the feed slowly, so the pattern keeps changing regime
+    const f = s.drift > 0 ? s.f * (1 + s.drift * Math.sin((steps / 10000) * s.driftRate * Math.PI * 2)) : s.f;
+    gl.uniform1f(U(P.update, 'uF'), f);
     gl.uniform1f(U(P.update, 'uK'), s.k);
     gl.uniform1f(U(P.update, 'uDu'), s.du);
     gl.uniform1f(U(P.update, 'uDv'), s.du * s.ratio);
@@ -251,7 +278,8 @@ export function createEngine(host: HTMLElement, opts: { onTick?: () => void } = 
 
   const draw = (fb: WebGLFramebuffer | null, w: number, h: number) => {
     if (!a || !s) return;
-    const pal = getPalette(s.pal);
+    const time = performance.now() / 1000;
+    const pal = fxPalette(getPalette(s.pal), s.fx, time);
     const [bg, ink] = s.invert ? [pal.ink, pal.bg] : [pal.bg, pal.ink];
     gl.useProgram(P.render);
     gl.activeTexture(gl.TEXTURE0);
@@ -259,11 +287,18 @@ export function createEngine(host: HTMLElement, opts: { onTick?: () => void } = 
     gl.uniform1i(U(P.render, 'uState'), 0);
     gl.uniform2f(U(P.render, 'uTexel'), 1 / a.w, 1 / a.h);
     gl.uniform3fv(U(P.render, 'uBg'), hexToRgb(bg));
-    gl.uniform3fv(U(P.render, 'uInk'), hexToRgb(ink));
+    gl.uniform3fv(U(P.render, 'uInkP'), hexToRgb(ink));
+    const fxOn = s.fx.mode !== 'palette';
+    gl.uniform1f(U(P.render, 'uFxOn'), fxOn ? 1 : 0);
+    if (fxOn) gl.uniform3fv(U(P.render, 'uRamp'), rampStops(makeRamp(getPalette(s.pal), s.fx, time)));
     gl.uniform3fv(U(P.render, 'uAcc'), hexToRgb(pal.accent));
     gl.uniform1f(U(P.render, 'uLevel'), s.level);
     gl.uniform1f(U(P.render, 'uAccent'), s.accent);
     gl.uniform1i(U(P.render, 'uLook'), LOOK_IDS[s.look]);
+    gl.uniform1f(U(P.render, 'uSoft'), s.soft);
+    gl.uniform1f(U(P.render, 'uDepth'), s.depth);
+    const la = (s.light * Math.PI) / 180;
+    gl.uniform2f(U(P.render, 'uLight'), Math.cos(la), Math.sin(la));
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.viewport(0, 0, w, h);
     ctx.quad();
@@ -310,7 +345,7 @@ export function createEngine(host: HTMLElement, opts: { onTick?: () => void } = 
       s = next;
       if (!a) { resize(true); return; }
       if (prev && prev.res !== next.res) resize(true);
-      if (prev && (prev.seed !== next.seed || prev.seedKind !== next.seedKind)) seed();
+      if (prev && (prev.seed !== next.seed || prev.seedKind !== next.seedKind || prev.density !== next.density || prev.seedScale !== next.seedScale || (prev.preset !== next.preset && next.preset !== 'custom'))) seed();
     },
     reseed: seed,
     setPlaying(on) { playing = on; },

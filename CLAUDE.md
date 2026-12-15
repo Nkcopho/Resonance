@@ -43,3 +43,8 @@
   `random.ts` (seeded rng, noise), `image.ts` (open, drop or paste a picture).
 - Palettes: `shared/palettes.ts` holds the built-ins plus the person's own
   (ids `u-…`, added from Chroma); `PaletteSwatches` shows both.
+- Colour effects: `src/shared/colour.ts` (OKLab/OKLCH, `ColourFx` with mode
+  palette / ramp / spectrum, hue rotate, palette shift, palette spin;
+  `fxPalette`, `makeRamp`, `rampStops` + `RAMP_GLSL` for shaders) and the
+  `ColourFxControls` widget in `src/suite/ColourFx.tsx`. Put it under a
+  tool's palette swatches and store it as `fx` in the tool's settings.

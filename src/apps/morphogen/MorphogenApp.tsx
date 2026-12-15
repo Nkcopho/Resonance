@@ -4,6 +4,7 @@
 // colour in the inspector. Paint chemicals in with the brush; the plate
 // wraps, so every frame is a seamless tile.
 // ---------------------------------------------------------------------------
+import { ColourFxControls } from '../../suite/ColourFx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createEngine, type MorphogenEngine } from './engine';
 import { PRESETS, sanitize, shareState, type Look, type SeedKind, type Settings } from './state';
@@ -76,8 +77,9 @@ export default function MorphogenApp() {
   // ---- actions ----
   const pick = (id: string) => {
     const p = PRESETS.find((x) => x.id === id)!;
-    update({ preset: id, f: p.f, k: p.k, ...(p.seed ? { seedKind: p.seed } : {}) });
-    eng.current?.reseed();
+    // the engine reseeds when the preset changes, with this preset's feed and kill
+    update({ preset: id, f: p.f, k: p.k, seedKind: p.seed ?? 'spots' });
+    if (id === sRef.current.preset) eng.current?.reseed();
     setPlaying(true);
   };
   const reseed = () => { eng.current?.reseed(); setPlaying(true); };
@@ -239,14 +241,30 @@ export default function MorphogenApp() {
             onChange={(v) => { update({ seedKind: v }); setPlaying(true); }}
             options={[{ value: 'spots', label: 'Scattered spots' }, { value: 'centre', label: 'One centre square' }, { value: 'ring', label: 'Rings' }, { value: 'noise', label: 'Noise' }, { value: 'stripes', label: 'Stripes' }]}
           />
+          {s.seedKind === 'spots' || s.seedKind === 'noise' ? (
+            <>
+              <Slider label="Seed density" value={s.density} min={0.03} max={0.7} step={0.01} onChange={(v) => update({ density: v })} format={(v) => `${Math.round(v * 100)}%`} hint="How much of the plate starts reacting." />
+              <Slider label="Seed size" value={s.seedScale} min={3} max={40} step={1} onChange={(v) => update({ seedScale: v })} format={(v) => `${v} across`} hint="Fewer, bigger seeds or many small ones." />
+            </>
+          ) : null}
+          <Slider label="Feed drift" value={s.drift} min={0} max={0.4} step={0.01} onChange={(v) => update({ drift: v })} format={(v) => (v ? `±${Math.round(v * 100)}%` : 'Off')} hint="Swings the feed slowly so the pattern keeps changing." disabled={s.preset === 'map'} />
+          {s.drift > 0 && s.preset !== 'map' ? <Slider label="Drift rate" value={s.driftRate} min={0.1} max={5} step={0.1} onChange={(v) => update({ driftRate: v })} format={(v) => `${v.toFixed(1)}×`} /> : null}
           <Slider label="Brush size" value={s.brush} min={2} max={80} step={1} onChange={(v) => update({ brush: v })} format={(v) => `${v}px`} />
         </Panel>
         <Panel title="Colour" icon={<IconPalette />}>
           <PaletteSwatches value={s.pal} onChange={(pal) => update({ pal })} />
+          <ColourFxControls value={s.fx} pal={s.pal} onChange={(fx) => update({ fx })} />
           <div className="field">
             <div className="field-head"><span className="field-label">Look</span></div>
             <Segmented<Look> value={s.look} onChange={(look) => update({ look })} label="Look" options={[{ value: 'smooth', label: 'Smooth' }, { value: 'contour', label: 'Contour' }, { value: 'relief', label: 'Relief' }]} />
           </div>
+          {s.look === 'smooth' ? <Slider label="Edge softness" value={s.soft} min={0.01} max={0.3} step={0.005} onChange={(v) => update({ soft: v })} hint="Crisp cut-out or soft gradient." /> : null}
+          {s.look === 'relief' ? (
+            <>
+              <Slider label="Light direction" value={s.light} min={0} max={360} step={1} onChange={(v) => update({ light: v })} format={(v) => `${Math.round(v)}°`} />
+              <Slider label="Relief depth" value={s.depth} min={1} max={30} step={0.5} onChange={(v) => update({ depth: v })} />
+            </>
+          ) : null}
           <Slider label="Edge level" value={s.level} min={0.08} max={0.4} step={0.005} onChange={(v) => update({ level: v })} hint="Where ink meets paper. Also the line the SVG traces." />
           <Slider label="Accent" value={s.accent} min={0} max={1} step={0.05} onChange={(v) => update({ accent: v })} />
           <Switch label="Invert" checked={s.invert} onChange={(v) => update({ invert: v })} />

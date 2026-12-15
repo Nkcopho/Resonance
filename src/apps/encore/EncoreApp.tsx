@@ -6,7 +6,8 @@
 // ---------------------------------------------------------------------------
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createEngine, type EncoreEngine } from './engine';
-import { DEFAULTS, PARAMS, SCENES, sanitize, type ParamKey, type SceneId, type Settings } from './state';
+import { ColourFxControls } from '../../suite/ColourFx';
+import { DEFAULTS, LOOKS, PARAMS, PARAM_GROUPS, SCENES, sanitize, type ParamKey, type SceneId, type Settings } from './state';
 import { ShellGroup, ShellItem, ToolShell } from '../../suite/ToolShell';
 import { ExportDialog, PaletteSwatches, clock } from '../../suite/ToolWidgets';
 import { useToolCommands } from '../../suite/commands';
@@ -26,6 +27,9 @@ import { audioBus } from '../../shared/audio';
 import { midiBus, matches, midiLabel, type MidiMap, type MidiStatus } from '../../shared/midi';
 import { canRecord, canvasToPng, recordCanvas, type Recording } from '../../shared/recorder';
 import './encore.css';
+
+/** number keys 1–9 then 0 pick the first ten scenes */
+const sceneKey = (i: number) => (i < 9 ? String(i + 1) : i === 9 ? '0' : undefined);
 
 const TOOL_ID = 'encore';
 type Source = 'demo' | 'mic' | 'file';
@@ -196,7 +200,7 @@ export default function EncoreApp() {
   const live = useRef({ saveToGallery, cycle, startRec, stopRec, rec, perform });
   live.current = { saveToGallery, cycle, startRec, stopRec, rec, perform };
   useHotkeys({
-    ...Object.fromEntries(SCENES.map((x, i) => [String(i + 1), () => setScene(x.id)])),
+    ...Object.fromEntries(SCENES.slice(0, 10).map((x, i) => [sceneKey(i)!, () => setScene(x.id)])),
     '[': () => cycle(-1),
     ']': () => cycle(1),
     f: () => eng.current?.flash(),
@@ -218,7 +222,7 @@ export default function EncoreApp() {
     { id: 'en:midi', group: 'Encore', label: 'Connect MIDI', keywords: 'controller knobs learn', run: () => void connectMidi() },
     { id: 'en:fav', group: 'Encore', label: 'Save to gallery', kbd: 'H', run: () => live.current.saveToGallery() },
     { id: 'en:rec', group: 'Export', label: 'Start or stop recording', keywords: 'video webm', kbd: 'V', run: () => (live.current.rec ? void live.current.stopRec() : live.current.startRec()) },
-    ...SCENES.map((x, i) => ({ id: `en:s:${x.id}`, group: 'Scenes', label: `Scene: ${x.name}`, keywords: x.blurb, kbd: String(i + 1), run: () => setScene(x.id) })),
+    ...SCENES.map((x, i) => ({ id: `en:s:${x.id}`, group: 'Scenes', label: `Scene: ${x.name}`, keywords: x.blurb, kbd: sceneKey(i), run: () => setScene(x.id) })),
     ...PALETTES.map((p) => ({ id: `en:pal:${p.id}`, group: 'Palette', label: `Palette: ${p.name}`, run: () => setS((cur) => ({ ...cur, pal: p.id })) })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [setScene]);
@@ -293,7 +297,10 @@ export default function EncoreApp() {
         content: (
           <div className="tshell-list" style={{ paddingTop: 8 }}>
             <ShellGroup title="Scenes">
-              {SCENES.map((x, i) => <ShellItem key={x.id} on={s.scene === x.id} code={String(i + 1)} name={x.name} blurb={x.blurb} onClick={() => setScene(x.id)} />)}
+              {SCENES.map((x, i) => <ShellItem key={x.id} on={s.scene === x.id} code={sceneKey(i)} name={x.name} blurb={x.blurb} onClick={() => setScene(x.id)} />)}
+            </ShellGroup>
+            <ShellGroup title="Feedback looks">
+              {LOOKS.map((l) => <ShellItem key={l.id} on={false} name={l.name} blurb={l.blurb} onClick={() => setS((cur) => ({ ...cur, p: { ...cur.p, ...l.p }, fx: { ...cur.fx, ...l.fx } }))} />)}
             </ShellGroup>
             <ShellGroup title="Sound">
               <div className="tshell-meter" aria-hidden="true" style={{ padding: '0 8px' }}>
@@ -313,23 +320,26 @@ export default function EncoreApp() {
         sub: scene.blurb,
         content: (
           <>
-            <Panel title="Controls" icon={<IconSliders />} extra={<Button size="sm" variant="text" onClick={() => setS((cur) => ({ ...cur, p: DEFAULTS.p }))} tip="Back to defaults">Reset</Button>}>
-              {PARAMS.map((d) => (
-                <Slider
-                  key={d.key}
-                  label={`${d.key === 'shape' ? scene.shape : d.label}${maps[d.key] ? ' ·' : ''}`}
-                  value={s.p[d.key]}
-                  min={d.min}
-                  max={d.max}
-                  step={d.step}
-                  onChange={(v) => setP(d.key, v)}
-                  hint={maps[d.key] ? `Follows ${midiLabel(maps[d.key]!)}` : d.hint}
-                />
-              ))}
-            </Panel>
+            {PARAM_GROUPS.map((grp, gi) => (
+              <Panel key={grp} title={grp} icon={<IconSliders />} extra={gi === 0 ? <Button size="sm" variant="text" onClick={() => setS((cur) => ({ ...cur, p: DEFAULTS.p }))} tip="Every control back to its default">Reset all</Button> : undefined}>
+                {PARAMS.filter((d) => d.group === grp).map((d) => (
+                  <Slider
+                    key={d.key}
+                    label={`${d.key === 'shape' ? scene.shape : d.label}${maps[d.key] ? ' ·' : ''}`}
+                    value={s.p[d.key]}
+                    min={d.min}
+                    max={d.max}
+                    step={d.step}
+                    onChange={(v) => setP(d.key, v)}
+                    hint={maps[d.key] ? `Follows ${midiLabel(maps[d.key]!)}` : d.hint}
+                  />
+                ))}
+              </Panel>
+            ))}
             {midiPanel}
             <Panel title="Colour" icon={<IconPalette />}>
               <PaletteSwatches value={s.pal} onChange={(pal) => setS((cur) => ({ ...cur, pal }))} />
+              <ColourFxControls value={s.fx} pal={s.pal} onChange={(fx) => setS((cur) => ({ ...cur, fx }))} />
             </Panel>
           </>
         ),

@@ -5,15 +5,17 @@
 // the last good picture running and marks the line. A comment after a float
 // uniform turns it into a slider.
 // ---------------------------------------------------------------------------
+import { ColourFxControls } from '../../suite/ColourFx';
+import { FX_DEFAULT, sanitizeFx, type ColourFx } from '../../shared/colour';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createEngine, type FragmentEngine } from './engine';
-import { BLANK, SKETCHES, parseSliders } from './shaders';
+import { BLANK, SKETCHES, parseColors, parseSliders, parseToggles } from './shaders';
 import { ShellGroup, ShellItem, ToolShell } from '../../suite/ToolShell';
 import { ExportDialog, PaletteSwatches, clock } from '../../suite/ToolWidgets';
 import { useToolCommands } from '../../suite/commands';
 import type { Command } from '../../ui/CommandPalette';
 import { Button, Panel, Segmented, Slider, Switch } from '../../ui/components';
-import { IconCode, IconFilm, IconImage, IconMic, IconPalette, IconPause, IconPlay, IconReset, IconSliders, IconTrash, IconUpload } from '../../ui/icons';
+import { IconClose, IconCode, IconFilm, IconImage, IconMic, IconPalette, IconPause, IconPlay, IconReset, IconSliders, IconTrash, IconUpload } from '../../ui/icons';
 import { PALETTES, getPalette } from '../../shared/palettes';
 import { useRoute } from '../../shared/router';
 import { toast } from '../../shared/toast';
@@ -31,10 +33,10 @@ import './fragment.css';
 const TOOL_ID = 'fragment';
 type ExportKind = 'png' | 'video' | 'glsl';
 
-interface Settings { sketch: string; name: string; code: string; values: Record<string, number>; pal: string }
-interface Saved { id: string; name: string; code: string; values: Record<string, number> }
+interface Settings { sketch: string; name: string; code: string; values: Record<string, number>; colors: Record<string, string>; pal: string; fx: ColourFx; speed: number; loop: number }
+interface Saved { id: string; name: string; code: string; values: Record<string, number>; colors?: Record<string, string> }
 
-const DEFAULTS: Settings = { sketch: 'rings', name: 'Ink rings', code: SKETCHES[0].code, values: {}, pal: 'paper' };
+const DEFAULTS: Settings = { sketch: 'rings', name: 'Ink rings', code: SKETCHES[0].code, values: {}, colors: {}, pal: 'paper', fx: FX_DEFAULT, speed: 1, loop: 0 };
 
 function sanitize(v: unknown): Settings {
   const o = (v && typeof v === 'object' ? v : {}) as Partial<Settings>;
@@ -45,12 +47,16 @@ function sanitize(v: unknown): Settings {
     name: typeof o.name === 'string' ? o.name.slice(0, 60) : DEFAULTS.name,
     code: typeof o.code === 'string' && o.code.length < 60000 ? o.code : DEFAULTS.code,
     values,
+    colors: Object.fromEntries(Object.entries(o.colors && typeof o.colors === 'object' ? o.colors : {}).filter(([, x]) => typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x))) as Record<string, string>,
+    fx: sanitizeFx(o.fx),
+    speed: typeof o.speed === 'number' && Number.isFinite(o.speed) ? clamp(o.speed, 0, 4) : 1,
+    loop: typeof o.loop === 'number' && Number.isFinite(o.loop) ? clamp(o.loop, 0, 60) : 0,
     pal: PALETTES.some((p) => p.id === o.pal) ? o.pal! : DEFAULTS.pal,
   };
 }
 
 /** the textarea, with a line-number gutter that marks error lines */
-function Editor({ code, onChange, errors, onRun }: { code: string; onChange: (c: string) => void; errors: CompileError[]; onRun: () => void }) {
+function Editor({ code, onChange, errors, onRun, onHide }: { code: string; onChange: (c: string) => void; errors: CompileError[]; onRun: () => void; onHide: () => void }) {
   const gutter = useRef<HTMLDivElement>(null);
   const lines = code.split('\n').length;
   const bad = new Set(errors.map((e) => e.line));
@@ -71,6 +77,11 @@ function Editor({ code, onChange, errors, onRun }: { code: string; onChange: (c:
   };
   return (
     <div className="fr-editor">
+      <div className="fr-editor-bar">
+        <span>Code</span>
+        <button type="button" className="fr-editor-hide" title="Hide the code (E)" aria-label="Hide the code" onClick={onHide}><IconClose /></button>
+      </div>
+      <div className="fr-editor-body">
       <div className="fr-gutter" ref={gutter} aria-hidden="true">
         {Array.from({ length: lines }, (_, i) => <div key={i} className={bad.has(i + 1) ? 'bad' : undefined}>{i + 1}</div>)}
       </div>
@@ -89,6 +100,7 @@ function Editor({ code, onChange, errors, onRun }: { code: string; onChange: (c:
           {errors.slice(0, 4).map((e, i) => <div key={i}><b>{e.line ? `Line ${e.line}` : 'Error'}</b> {e.message}</div>)}
         </div>
       ) : null}
+      </div>
     </div>
   );
 }
@@ -114,7 +126,13 @@ export default function FragmentApp() {
   const sRef = useRef(s);
   sRef.current = s;
   const sliders = useMemo(() => parseSliders(s.code), [s.code]);
-  const values = useMemo(() => Object.fromEntries(sliders.map((d) => [d.name, clamp(s.values[d.name] ?? d.def, Math.min(d.min, d.max), Math.max(d.min, d.max))])), [sliders, s.values]);
+  const toggles = useMemo(() => parseToggles(s.code), [s.code]);
+  const colorDefs = useMemo(() => parseColors(s.code), [s.code]);
+  const values = useMemo(() => ({
+    ...Object.fromEntries(sliders.map((d) => [d.name, clamp(s.values[d.name] ?? d.def, Math.min(d.min, d.max), Math.max(d.min, d.max))])),
+    ...Object.fromEntries(toggles.map((d) => [d.name, (s.values[d.name] ?? d.def) ? 1 : 0])),
+  }), [sliders, toggles, s.values]);
+  const colors = useMemo(() => Object.fromEntries(colorDefs.map((d) => [d.name, s.colors[d.name] ?? d.def])), [colorDefs, s.colors]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -133,7 +151,10 @@ export default function FragmentApp() {
     return () => clearTimeout(t);
   }, [s.code]);
   useEffect(() => { eng.current?.setUniforms(values); }, [values]);
+  useEffect(() => { eng.current?.setColors(colors); }, [colors]);
+  useEffect(() => { eng.current?.setClock(s.speed, s.loop); }, [s.speed, s.loop]);
   useEffect(() => { eng.current?.setPalette(s.pal); }, [s.pal]);
+  useEffect(() => { eng.current?.setColourFx(s.fx); }, [s.fx]);
   useEffect(() => { eng.current?.setPlaying(playing); }, [playing]);
   useEffect(() => { eng.current?.setScale(scale); save('fragment:scale', scale); }, [scale]);
   useEffect(() => save('fragment:editor', editorOpen), [editorOpen]);
@@ -156,18 +177,18 @@ export default function FragmentApp() {
   const setCode = useCallback((code: string) => setS((cur) => ({ ...cur, code, sketch: cur.sketch.startsWith('mine:') ? cur.sketch : 'custom' })), []);
   const open = (id: string) => {
     const k = SKETCHES.find((x) => x.id === id);
-    if (k) { setS((cur) => ({ ...cur, sketch: k.id, name: k.name, code: k.code, values: {} })); eng.current?.restart(); return; }
+    if (k) { setS((cur) => ({ ...cur, sketch: k.id, name: k.name, code: k.code, values: {}, colors: {} })); eng.current?.restart(); return; }
     const m = mine.find((x) => `mine:${x.id}` === id);
-    if (m) { setS((cur) => ({ ...cur, sketch: id, name: m.name, code: m.code, values: m.values })); eng.current?.restart(); }
+    if (m) { setS((cur) => ({ ...cur, sketch: id, name: m.name, code: m.code, values: m.values, colors: m.colors ?? {} })); eng.current?.restart(); }
   };
-  const newSketch = () => { setS((cur) => ({ ...cur, sketch: 'custom', name: 'Untitled', code: BLANK, values: {} })); setEditorOpen(true); eng.current?.restart(); };
+  const newSketch = () => { setS((cur) => ({ ...cur, sketch: 'custom', name: 'Untitled', code: BLANK, values: {}, colors: {} })); setEditorOpen(true); eng.current?.restart(); };
   const keep = () => {
     const cur = sRef.current;
     const existing = cur.sketch.startsWith('mine:') ? cur.sketch.slice(5) : null;
     const name = existing ? cur.name : window.prompt('Name this shader', cur.sketch === 'custom' ? 'My shader' : `${cur.name} (mine)`)?.trim();
     if (!name) return;
     const id = existing ?? Math.random().toString(36).slice(2, 9);
-    const item: Saved = { id, name, code: cur.code, values: cur.values };
+    const item: Saved = { id, name, code: cur.code, values: cur.values, colors: cur.colors };
     setMine((list) => [item, ...list.filter((x) => x.id !== id)].slice(0, 60));
     setS((c) => ({ ...c, sketch: `mine:${id}`, name }));
     toast(existing ? 'Shader updated' : 'Saved to My shaders', 'success');
@@ -177,7 +198,7 @@ export default function FragmentApp() {
     const f = await pickFile('.frag,.glsl,.fs,.txt,text/plain');
     if (!f) return;
     const code = await f.text();
-    setS((cur) => ({ ...cur, sketch: 'custom', name: f.name.replace(/\.[^.]+$/, ''), code, values: {} }));
+    setS((cur) => ({ ...cur, sketch: 'custom', name: f.name.replace(/\.[^.]+$/, ''), code, values: {}, colors: {} }));
     setEditorOpen(true);
   };
   const toggleMic = async () => {
@@ -259,7 +280,7 @@ export default function FragmentApp() {
       <Button variant="primary" icon={playing ? <IconPause /> : <IconPlay />} tip="Play or pause (Space)" onClick={() => setPlaying((p) => !p)}>{playing ? 'Pause' : 'Play'}</Button>
       <Button iconOnly icon={<IconReset />} tip="Restart time" onClick={() => eng.current?.restart()} />
       <span className="divider-v" />
-      <Button icon={<IconCode />} active={editorOpen} tip="Show the code (E)" onClick={() => setEditorOpen((o) => !o)}>Code</Button>
+      <Button icon={<IconCode />} active={editorOpen} tip={editorOpen ? 'Hide the code (E)' : 'Show the code (E)'} onClick={() => setEditorOpen((o) => !o)}>Code</Button>
       <Button variant="text" tip={`Save to My shaders (${modLabel} S)`} onClick={keep} className="hide-sm">Keep</Button>
       <span className="gap" />
       {errors.length ? <span className="fr-badge bad">{errors.length} error{errors.length > 1 ? 's' : ''}</span> : <span className="fr-badge">Compiled</span>}
@@ -284,7 +305,7 @@ export default function FragmentApp() {
       toolbar={toolbar}
       stageExtra={
         <>
-          {editorOpen ? <Editor code={s.code} onChange={setCode} errors={errors} onRun={runNow} /> : null}
+          {editorOpen ? <Editor code={s.code} onChange={setCode} errors={errors} onRun={runNow} onHide={() => setEditorOpen(false)} /> : null}
           {fatal ? <div className="tshell-hint" style={{ top: '40%' }}>Fragment needs WebGL2. {fatal}</div> : null}
         </>
       }
@@ -317,10 +338,30 @@ export default function FragmentApp() {
         sub: s.sketch.startsWith('mine:') ? 'My shader' : s.sketch === 'custom' ? 'Edited, not kept yet' : 'Starter sketch',
         content: (
           <>
-            <Panel title="Sliders" icon={<IconSliders />} extra={sliders.length ? <Button size="sm" variant="text" onClick={() => setS((cur) => ({ ...cur, values: {} }))} tip="Back to defaults">Reset</Button> : undefined}>
-              {sliders.length ? sliders.map((d) => (
+            <Panel title="Controls" icon={<IconSliders />} extra={sliders.length + toggles.length + colorDefs.length ? <Button size="sm" variant="text" onClick={() => setS((cur) => ({ ...cur, values: {}, colors: {} }))} tip="Back to the defaults in the code">Reset</Button> : undefined}>
+              {sliders.map((d) => (
                 <Slider key={d.name} label={d.label} value={values[d.name]} min={Math.min(d.min, d.max)} max={Math.max(d.min, d.max)} step={Math.abs(d.max - d.min) / 400} onChange={(v) => setS((cur) => ({ ...cur, values: { ...cur.values, [d.name]: v } }))} />
-              )) : <p className="field-hint" style={{ marginTop: 0 }}>Add a comment after a float uniform to get a slider:<br /><code className="t-mono">uniform float uSize; // 0, 10, 2</code></p>}
+              ))}
+              {toggles.map((d) => (
+                <Switch key={d.name} label={d.label} checked={values[d.name] === 1} onChange={(on) => setS((cur) => ({ ...cur, values: { ...cur.values, [d.name]: on ? 1 : 0 } }))} />
+              ))}
+              {colorDefs.map((d) => (
+                <label key={d.name} className="field fr-color">
+                  <span className="field-label">{d.label}</span>
+                  <span className="fr-color-val t-mono">{colors[d.name]}</span>
+                  <input type="color" value={colors[d.name]} onChange={(e) => { const c = e.target.value; setS((cur) => ({ ...cur, colors: { ...cur.colors, [d.name]: c } })); }} aria-label={d.label} />
+                </label>
+              ))}
+              <p className="field-hint" style={{ marginTop: sliders.length + toggles.length + colorDefs.length ? 4 : 0 }}>
+                A comment after a uniform makes a control:<br />
+                <code className="t-mono">uniform float uSize; // 0, 10, 2</code><br />
+                <code className="t-mono">uniform float uGrid; // toggle, 1</code><br />
+                <code className="t-mono">uniform vec3 uTint; // color #ff6a00</code>
+              </p>
+            </Panel>
+            <Panel title="Time" icon={<IconPlay />}>
+              <Slider label="Speed" value={s.speed} min={0} max={4} step={0.01} onChange={(v) => setS((cur) => ({ ...cur, speed: v }))} format={(v) => `${v.toFixed(2)}×`} hint="How fast uTime runs." />
+              <Slider label="Loop every" value={s.loop} min={0} max={30} step={0.5} onChange={(v) => setS((cur) => ({ ...cur, loop: v }))} format={(v) => (v ? `${v} s` : 'Off')} hint="Wraps uTime, handy for recording a loop. Shaders loop seamlessly when their motion repeats in that time." />
             </Panel>
             <Panel title="Inputs" icon={<IconMic />}>
               <Switch label="Microphone into uAudio" checked={mic} onChange={() => void toggleMic()} hint="uAudio is (bass, mid, treble, level), each 0 to 1." />
@@ -328,7 +369,8 @@ export default function FragmentApp() {
             </Panel>
             <Panel title="Colour" icon={<IconPalette />}>
               <PaletteSwatches value={s.pal} onChange={(pal) => setS((cur) => ({ ...cur, pal }))} />
-              <p className="field-hint" style={{ marginTop: 0 }}>The palette reaches the shader as uBg, uInk and uAccent.</p>
+              <ColourFxControls value={s.fx} pal={s.pal} onChange={(fx) => setS((cur) => ({ ...cur, fx }))} />
+              <p className="field-hint" style={{ marginTop: 0 }}>The palette reaches the shader as uBg, uInk and uAccent. <code className="t-mono">fxInk(t)</code> follows Ramp or Spectrum; <code className="t-mono">fxRamp(t)</code> always walks the ramp.</p>
             </Panel>
             <Panel title="Render" icon={<IconImage />}>
               <div className="field">

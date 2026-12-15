@@ -60,13 +60,13 @@ export default function PlatenApp() {
   const lines = useMemo(
     () => linesOf(src, s, inks),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [src, s.method, s.detail, s.spacing, s.angle, s.bands, s.cross, s.amp, s.brightness, s.contrast, s.invert, inks],
+    [src, s.method, s.detail, s.spacing, s.angle, s.bands, s.cross, s.amp, s.freq, s.smooth, s.gamma, s.brightness, s.contrast, s.invert, inks],
   );
   // stage 2: placement and cleaning
   const placed = useMemo(
     () => place(lines, s),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [lines, s.paper, s.landscape, s.margin, s.scale, s.rotate, s.simplify, s.join, s.minLen, s.order, s.merge],
+    [lines, s.paper, s.landscape, s.margin, s.scale, s.offsetX, s.offsetY, s.frame, s.passes, s.rotate, s.simplify, s.join, s.minLen, s.order, s.merge],
   );
 
   // the preview canvas lives in the stage host; redraw on any change or resize
@@ -240,9 +240,16 @@ export default function PlatenApp() {
                     <Switch label="Cross-hatch" checked={s.cross} onChange={(cross) => update({ cross })} hint="Darker bands cross at new angles; off, they fill in between." />
                   </>
                 ) : null}
-                {s.method === 'squiggle' || s.method === 'spiral' ? <Slider label="Wiggle" value={s.amp} min={0} max={1.5} step={0.01} onChange={(v) => update({ amp: v })} /> : null}
+                {s.method === 'squiggle' || s.method === 'spiral' ? (
+                  <>
+                    <Slider label="Wiggle" value={s.amp} min={0} max={1.5} step={0.01} onChange={(v) => update({ amp: v })} />
+                    <Slider label="Wiggle frequency" value={s.freq} min={0.2} max={4} step={0.05} onChange={(v) => update({ freq: v })} format={(v) => `${v.toFixed(2)}×`} />
+                  </>
+                ) : null}
                 <Slider label="Brightness" value={s.brightness} min={-1} max={1} step={0.01} onChange={(v) => update({ brightness: v })} />
                 <Slider label="Contrast" value={s.contrast} min={0.3} max={3} step={0.01} onChange={(v) => update({ contrast: v })} />
+                <Slider label="Tone curve" value={s.gamma} min={0.3} max={3} step={0.01} onChange={(v) => update({ gamma: v })} format={(v) => v.toFixed(2)} hint="Below 1 darkens mid tones (more lines); above 1 keeps only the deep shadows." />
+                <Slider label="Soften" value={s.smooth} min={0} max={6} step={1} onChange={(v) => update({ smooth: v })} format={(v) => (v ? `${v} px` : 'Off')} hint="Blurs the image first, for calmer, longer lines." />
                 <Switch label="Invert" checked={s.invert} onChange={(invert) => update({ invert })} />
               </Panel>
             ) : null}
@@ -252,6 +259,9 @@ export default function PlatenApp() {
               <Switch label="Rotate artwork 90°" checked={s.rotate} onChange={(rotate) => update({ rotate })} />
               <Slider label="Margin" value={s.margin} min={0} max={50} step={1} onChange={(v) => update({ margin: v })} format={(v) => `${v} mm`} />
               <Slider label="Scale" value={s.scale} min={0.1} max={1} step={0.01} onChange={(v) => update({ scale: v })} format={(v) => `${Math.round(v * 100)}%`} hint="100% fills the printable area." />
+              <Slider label="Move across" value={s.offsetX} min={-100} max={100} step={1} onChange={(v) => update({ offsetX: v })} format={(v) => `${v} mm`} />
+              <Slider label="Move down" value={s.offsetY} min={-100} max={100} step={1} onChange={(v) => update({ offsetY: v })} format={(v) => `${v} mm`} hint="Anything past the margin is clipped." />
+              <Switch label="Border at the margin" checked={s.frame} onChange={(frame) => update({ frame })} />
             </Panel>
             <Panel title="Clean up" icon={<IconVector />}>
               <Slider label="Simplify" value={s.simplify} min={0} max={0.5} step={0.01} onChange={(v) => update({ simplify: v })} format={(v) => `${v.toFixed(2)} mm`} hint="Drops points that bend the line less than this." />
@@ -261,6 +271,7 @@ export default function PlatenApp() {
             </Panel>
             <Panel title="Pens" icon={<IconLayers />}>
               <Slider label="Pen width" value={s.pen} min={0.1} max={2} step={0.05} onChange={(v) => update({ pen: v })} format={(v) => `${v.toFixed(2)} mm`} hint="The preview draws at this width, so you can see where lines will merge." />
+              <Slider label="Passes" value={s.passes} min={1} max={4} step={1} onChange={(v) => update({ passes: v })} format={(v) => `${v}×`} hint="Draws each line again for darker, more even ink. Multiplies the plot time." />
               <Switch label="One pen for everything" checked={s.merge} onChange={(merge) => update({ merge })} />
               {isImage ? (
                 <div className="field">

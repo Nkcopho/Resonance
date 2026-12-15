@@ -3,6 +3,7 @@
 // links carry and the gallery stores.
 // ---------------------------------------------------------------------------
 import { clamp, mergeKnown } from '../../shared/share';
+import { FX_DEFAULT, sanitizeFx, type ColourFx } from '../../shared/colour';
 
 export type SeedKind = 'spots' | 'centre' | 'ring' | 'noise' | 'stripes';
 export type Look = 'smooth' | 'contour' | 'relief';
@@ -15,11 +16,11 @@ export const PRESETS: Preset[] = [
   { id: 'mitosis', name: 'Mitosis', f: 0.0367, k: 0.0649, blurb: 'Spots that grow and split like cells' },
   { id: 'fingerprint', name: 'Fingerprint', f: 0.037, k: 0.06, blurb: 'Labyrinth ridges, a whorl of lines' },
   { id: 'maze', name: 'Maze', f: 0.029, k: 0.057, blurb: 'Fine winding corridors' },
-  { id: 'worms', name: 'Worms', f: 0.078, k: 0.061, blurb: 'Separate stripes that never close' },
+  { id: 'worms', name: 'Worms', f: 0.078, k: 0.061, blurb: 'Separate stripes that never close', seed: 'noise' },
   { id: 'solitons', name: 'Solitons', f: 0.03, k: 0.062, blurb: 'Stable spots that hold their place' },
   { id: 'holes', name: 'Holes', f: 0.039, k: 0.058, blurb: 'A skin punched with round holes', seed: 'noise' },
   { id: 'bubbles', name: 'Bubbles', f: 0.098, k: 0.0555, blurb: 'Negative spots in a dense field', seed: 'noise' },
-  { id: 'waves', name: 'Waves', f: 0.014, k: 0.054, blurb: 'Pulsing spirals that never settle', seed: 'centre' },
+  { id: 'waves', name: 'Pulse', f: 0.014, k: 0.054, blurb: 'Spots that swell, split and blink out', seed: 'centre' },
   { id: 'chaos', name: 'Chaos', f: 0.026, k: 0.051, blurb: 'Turbulent, always changing', seed: 'noise' },
   { id: 'uskate', name: 'U-skate', f: 0.062, k: 0.0609, blurb: 'Gliders that skate across the plate', seed: 'spots' },
   { id: 'map', name: 'Parameter map', f: 0.055, k: 0.0605, blurb: 'Feed rises top to bottom, kill left to right: every regime at once', seed: 'noise' },
@@ -42,12 +43,27 @@ export interface Settings {
   varyAngle: number;
   seedKind: SeedKind;
   seed: number;
+  /** share of the plate seeded (spots and noise) */
+  density: number;
+  /** seed cells across the plate's height (spots and noise) */
+  seedScale: number;
+  /** feed swings by this fraction over time, 0 = steady */
+  drift: number;
+  /** drift cycles per 10,000 steps */
+  driftRate: number;
   pal: string;
   look: Look;
   accent: number;
   invert: boolean;
   /** contour threshold / smooth contrast centre */
   level: number;
+  /** edge softness for the smooth look */
+  soft: number;
+  /** relief light direction (degrees) and height */
+  light: number;
+  depth: number;
+  /** shared colour effects */
+  fx: ColourFx;
   brush: number;
 }
 
@@ -63,11 +79,19 @@ export const DEFAULTS: Settings = {
   varyAngle: 90,
   seedKind: 'spots',
   seed: 20261215,
+  density: 0.22,
+  seedScale: 10,
+  drift: 0,
+  driftRate: 1,
   pal: 'paper',
   look: 'smooth',
   accent: 0.6,
   invert: false,
   level: 0.25,
+  soft: 0.12,
+  light: 130,
+  depth: 9,
+  fx: FX_DEFAULT,
   brush: 18,
 };
 
@@ -87,6 +111,14 @@ export function sanitize(v: unknown): Settings {
   s.level = clamp(s.level, 0.05, 0.45);
   s.accent = clamp(s.accent, 0, 1);
   s.brush = clamp(s.brush, 2, 80);
+  s.density = clamp(s.density, 0.03, 0.7);
+  s.seedScale = clamp(s.seedScale, 3, 40);
+  s.drift = clamp(s.drift, 0, 0.4);
+  s.driftRate = clamp(s.driftRate, 0.1, 5);
+  s.soft = clamp(s.soft, 0.01, 0.3);
+  s.light = clamp(s.light, 0, 360);
+  s.depth = clamp(s.depth, 1, 30);
+  s.fx = sanitizeFx(s.fx);
   if (!SEEDS.includes(s.seedKind)) s.seedKind = 'spots';
   if (!LOOKS.includes(s.look)) s.look = 'smooth';
   if (!PRESETS.some((p) => p.id === s.preset)) s.preset = 'custom';

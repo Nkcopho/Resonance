@@ -4,7 +4,9 @@
 //
 // A sketch writes `outColor` in main(), or defines Shadertoy's
 // mainImage(out vec4, in vec2), which is wired up automatically.
-// `uniform float uName; // min, max, default` becomes a slider.
+// `uniform float uName; // min, max, default` becomes a slider,
+// `uniform float uName; // toggle, 1` a switch (0 or 1), and
+// `uniform vec3 uName; // color #ff6a00` a colour picker.
 // ---------------------------------------------------------------------------
 export const PRELUDE = `#version 300 es
 precision highp float;
@@ -14,6 +16,12 @@ uniform vec4 uMouse;
 uniform int uFrame;
 uniform vec4 uAudio;
 uniform vec3 uBg, uInk, uAccent;
+// colour effects: fxRamp(t) walks the palette ramp (0..1 wraps); fxInk(t) is
+// fxRamp(t) when Colour is set to Ramp or Spectrum, plain uInk otherwise
+uniform vec3 uRamp[16];
+uniform float uFxOn;
+vec3 fxRamp(float t) { t = fract(t) * 16.0; int i = int(floor(t)); return mix(uRamp[i], uRamp[(i + 1) % 16], fract(t)); }
+vec3 fxInk(float t) { return uFxOn > 0.5 ? fxRamp(t) : uInk; }
 #define iResolution vec3(uResolution, 1.0)
 #define iTime uTime
 #define iMouse uMouse
@@ -29,6 +37,31 @@ export function assemble(src: string): string {
 }
 
 export interface SliderDef { name: string; min: number; max: number; def: number; label: string }
+export interface ToggleDef { name: string; def: number; label: string }
+export interface ColorDef { name: string; def: string; label: string }
+
+const nice = (name: string, label: string | undefined) => {
+  const l = (label || '').trim() || name.replace(/^u(?=[A-Z])/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
+  return l.charAt(0).toUpperCase() + l.slice(1);
+};
+
+/** `// toggle[, 0|1][, label]` after a float uniform */
+export function parseToggles(src: string): ToggleDef[] {
+  const out: ToggleDef[] = [];
+  const re = /uniform\s+float\s+(\w+)\s*;\s*\/\/\s*toggle\b\s*(?:,\s*([01]))?\s*(?:,\s*([^\n]*))?/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(src))) out.push({ name: m[1], def: m[2] === '1' ? 1 : 0, label: nice(m[1], m[3]) });
+  return out;
+}
+
+/** `// color #rrggbb[, label]` after a vec3 uniform */
+export function parseColors(src: string): ColorDef[] {
+  const out: ColorDef[] = [];
+  const re = /uniform\s+vec3\s+(\w+)\s*;\s*\/\/\s*colou?r\b\s*(#[0-9a-fA-F]{6})?\s*(?:,\s*([^\n]*))?/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(src))) out.push({ name: m[1], def: (m[2] || '#ffffff').toLowerCase(), label: nice(m[1], m[3]) });
+  return out;
+}
 
 export function parseSliders(src: string): SliderDef[] {
   const out: SliderDef[] = [];
@@ -70,6 +103,7 @@ export const SKETCHES: Sketch[] = [
 uniform float uRings; // 4, 60, 22, rings
 uniform float uWarp; // 0, 2, 0.6, warp
 uniform float uSpeed; // 0, 2, 0.3, speed
+uniform float uHot; // toggle, 1, accent rings
 ${NOISE}
 void main() {
   vec2 p = (gl_FragCoord.xy - 0.5 * uResolution) / uResolution.y;
@@ -79,8 +113,8 @@ void main() {
   float r = fract(d * uRings);
   float w = fwidth(d * uRings) * 1.2;
   float line = smoothstep(0.5 - w - 0.06, 0.5 - 0.06, r) - smoothstep(0.5 + 0.06, 0.5 + w + 0.06, r);
-  float hot = step(0.93, fract(floor(d * uRings) * 0.618));
-  outColor = vec4(mix(uBg, mix(uInk, uAccent, hot), line), 1.0);
+  float hot = step(0.93, fract(floor(d * uRings) * 0.618)) * uHot;
+  outColor = vec4(mix(uBg, mix(fxInk(d * 0.8 - t * 0.1), uAccent, hot), line), 1.0);
 }
 `,
   },
@@ -100,7 +134,7 @@ void main() {
   vec2 r = vec2(fbm(p + uWarp * q + vec2(1.7, 9.2)), fbm(p + uWarp * q + vec2(8.3, 2.8) + t));
   float f = fbm(p + uWarp * r);
   f = clamp((f - 0.5) * uContrast + 0.5, 0.0, 1.0);
-  vec3 col = mix(uBg, uInk, f);
+  vec3 col = mix(uBg, fxInk(length(r) * 0.8), f);
   col = mix(col, uAccent, smoothstep(0.55, 0.9, length(q)) * 0.7);
   outColor = vec4(col, 1.0);
 }
@@ -172,7 +206,7 @@ void main() {
   float a = grating(p);
   float b = grating(rot(uAngle + sin(uTime * 0.1) * 0.02) * p * 1.01);
   float ink = max(a, b);
-  outColor = vec4(mix(uBg, mix(uInk, uAccent, a * b), ink), 1.0);
+  outColor = vec4(mix(uBg, mix(fxInk(length(p)), uAccent, a * b), ink), 1.0);
 }
 `,
   },
@@ -197,7 +231,7 @@ void main() {
   float dash = step(0.5, fract(ang * 2.0 / 3.14159 + uTime * uFlow * (h < 0.5 ? 1.0 : -1.0)));
   float w = fwidth(d);
   float line = 1.0 - smoothstep(uWidth - w, uWidth + w, d);
-  vec3 col = mix(uBg, mix(uInk, uAccent, dash * step(0.85, hash(id + 3.0))), line);
+  vec3 col = mix(uBg, mix(fxInk(hash(id + 7.0)), uAccent, dash * step(0.85, hash(id + 3.0))), line);
   outColor = vec4(col, 1.0);
 }
 `,

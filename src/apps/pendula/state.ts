@@ -6,6 +6,7 @@
 // pendulum swings the paper in a circle; Waves stacks sine-displaced lines.
 // ---------------------------------------------------------------------------
 import { clamp, mergeKnown } from '../../shared/share';
+import { FX_DEFAULT, sanitizeFx, type ColourFx } from '../../shared/colour';
 import type { Path, Pt } from '../../shared/plot';
 
 export type Mode = 'lissajous' | 'harmonograph' | 'rotary' | 'waves';
@@ -21,7 +22,10 @@ export interface Osc {
   d: number;
 }
 
-export interface Waves { lines: number; amp: number; freq: number; harm: number; drift: number; env: boolean; noise: number }
+export interface Waves { lines: number; amp: number; freq: number; harm: number; drift: number; env: boolean; noise: number; rings: boolean }
+
+/** what happens to the finished drawing: turn, squash, repeat */
+export interface Form { rotate: number; stretch: number; copies: number; shrink: number; start: number }
 
 export interface Settings {
   mode: Mode;
@@ -29,12 +33,17 @@ export interface Settings {
   /** seconds of swing traced */
   duration: number;
   waves: Waves;
+  form: Form;
   seed: number;
   pal: string;
   weight: number;
   alpha: number;
   /** ink fades into the accent along the line */
   gradient: number;
+  /** ink thins out along the line, like a pen running dry */
+  fade: number;
+  /** shared colour effects */
+  fx: ColourFx;
   preset: string;
 }
 
@@ -46,12 +55,15 @@ export const DEFAULTS: Settings = {
   y1: o(3, 30, 0.5, 0.008), y2: o(2, 0, 0.5, 0.019),
   r: o(1.003, 0, 0.3, 0.004),
   duration: 160,
-  waves: { lines: 60, amp: 0.6, freq: 2.5, harm: 3, drift: 0.12, env: true, noise: 0.25 },
+  waves: { lines: 60, amp: 0.6, freq: 2.5, harm: 3, drift: 0.12, env: true, noise: 0.25, rings: false },
+  form: { rotate: 0, stretch: 1, copies: 1, shrink: 0, start: 0 },
   seed: 1215,
   pal: 'paper',
   weight: 0.8,
   alpha: 0.85,
   gradient: 0.35,
+  fade: 0,
+  fx: FX_DEFAULT,
   preset: 'classic',
 };
 
@@ -67,7 +79,8 @@ export const PRESETS: Preset[] = [
   { id: 'rotary', name: 'Rotary', blurb: 'The paper swings in circles under the pen', s: { mode: 'rotary', x1: o(2, 0, 0.5, 0.005), y1: o(3.001, 90, 0.5, 0.006), r: o(1.003, 0, 0.45, 0.003), duration: 220 } },
   { id: 'spiral-flower', name: 'Spiral flower', blurb: 'A circling pen over a slow rotary table: petals that spiral in', s: { mode: 'rotary', x1: o(3, 0, 0.45, 0.006), y1: o(3, 90, 0.45, 0.006), r: o(1.004, 0, 0.5, 0.003), duration: 300 } },
   { id: 'waves', name: 'Waves', blurb: 'Stacked lines bent by drifting sines', s: { mode: 'waves' } },
-  { id: 'moire', name: 'Moiré', blurb: 'Many fine lines, phase drift makes interference', s: { mode: 'waves', waves: { lines: 140, amp: 0.4, freq: 1.5, harm: 2, drift: 0.035, env: false, noise: 0 }, weight: 0.5 } },
+  { id: 'moire', name: 'Moiré', blurb: 'Many fine lines, phase drift makes interference', s: { mode: 'waves', waves: { lines: 140, amp: 0.4, freq: 1.5, harm: 2, drift: 0.035, env: false, noise: 0, rings: false }, weight: 0.5 } },
+  { id: 'ripples', name: 'Ripples', blurb: 'Concentric rings pushed by sines', s: { mode: 'waves', waves: { lines: 48, amp: 0.7, freq: 6, harm: 3, drift: 0.08, env: false, noise: 0.15, rings: true } } },
 ];
 
 const MODES: Mode[] = ['lissajous', 'harmonograph', 'rotary', 'waves'];
@@ -89,6 +102,14 @@ export function sanitize(v: unknown): Settings {
   s.weight = clamp(s.weight, 0.1, 6);
   s.alpha = clamp(s.alpha, 0.05, 1);
   s.gradient = clamp(s.gradient, 0, 1);
+  s.fade = clamp(s.fade, 0, 1);
+  s.fx = sanitizeFx(s.fx);
+  const f = s.form;
+  f.rotate = clamp(f.rotate, -180, 180);
+  f.stretch = clamp(f.stretch, 0.2, 5);
+  f.copies = Math.round(clamp(f.copies, 1, 24));
+  f.shrink = clamp(f.shrink, 0, 0.95);
+  f.start = clamp(f.start, 0, 300);
   return s;
 }
 
@@ -121,14 +142,32 @@ function rate(s: Settings) {
 
 /** the drawing as polylines in a unit box (about −1..1), y down */
 export function trace(s: Settings): Path[] {
-  if (s.mode === 'waves') return traceWaves(s);
+  return arrange(s.mode === 'waves' ? traceWaves(s) : traceSwing(s), s.form);
+}
+
+/** rotate, stretch and repeat the drawing about its centre */
+function arrange(paths: Path[], f: Form): Path[] {
+  if (f.rotate === 0 && f.stretch === 1 && f.copies <= 1) return paths;
+  const sx = Math.sqrt(f.stretch), sy = 1 / Math.sqrt(f.stretch);
+  const out: Path[] = [];
+  for (let c = 0; c < f.copies; c++) {
+    const a = ((f.rotate + (360 * c) / f.copies) * Math.PI) / 180;
+    const k = 1 - (f.shrink * c) / Math.max(1, f.copies - 1);
+    const cs = Math.cos(a) * k, sn = Math.sin(a) * k;
+    for (const p of paths) out.push(p.map(([x, y]) => { const X = x * sx, Y = y * sy; return [X * cs - Y * sn, X * sn + Y * cs] as Pt; }));
+  }
+  return out;
+}
+
+function traceSwing(s: Settings): Path[] {
   const lis = s.mode === 'lissajous';
   // a pure Lissajous closes after one common period; trace exactly that
   const T = lis && s.duration <= 1 ? lissajousPeriod(s.x1.f, s.y1.f) : s.duration;
-  const n = Math.min(120000, Math.ceil(T * rate(s)));
+  const t0 = lis && s.duration <= 1 ? 0 : Math.min(s.form.start, T * 0.95);
+  const n = Math.min(120000, Math.ceil((T - t0) * rate(s)));
   const pts: Pt[] = new Array(n + 1);
   for (let i = 0; i <= n; i++) {
-    const t = (i / n) * T;
+    const t = t0 + (i / n) * (T - t0);
     let x: number, y: number;
     if (lis) {
       x = wave({ ...s.x1, d: s.x1.d }, t);
@@ -165,6 +204,24 @@ function traceWaves(s: Settings): Path[] {
   const out: Path[] = [];
   const cols = 480;
   const gap = 2 / w.lines;
+  if (w.rings) {
+    // concentric rings: whole-number frequencies so each ring closes
+    for (let i = 0; i < w.lines; i++) {
+      const r0 = (i + 0.5) / w.lines;
+      const line: Pt[] = [];
+      const segs = Math.max(96, Math.round(cols * r0 * 2));
+      for (let c = 0; c <= segs; c++) {
+        const u = c / segs;
+        let d = 0;
+        for (let k = 1; k <= w.harm; k++) d += Math.sin(TAU * (Math.max(1, Math.round(w.freq)) * k * u + w.drift * i * k + phases[k - 1])) / k;
+        d += w.noise * (nz(u * 6 + i * 0.37) * (1 - u) + nz((u - 1) * 6 + i * 0.37) * u) * 1.5;
+        const r = Math.max(0, r0 + d * w.amp * (gap / 2) * 3 * (w.env ? r0 : 1));
+        line.push([r * Math.cos(TAU * u), r * Math.sin(TAU * u)]);
+      }
+      out.push(line);
+    }
+    return out;
+  }
   for (let i = 0; i < w.lines; i++) {
     const base = -1 + gap * (i + 0.5);
     const line: Pt[] = [];
@@ -189,7 +246,7 @@ export function randomise(s: Settings, seed: number): Settings {
   const det = () => (r() - 0.5) * 0.012;
   const osc = (): Osc => ({ f: +(pick() + det()).toFixed(4), p: Math.round(r() * 360), a: +(0.3 + r() * 0.5).toFixed(2), d: +(0.002 + r() * 0.014).toFixed(4) });
   if (s.mode === 'waves') {
-    return { ...s, seed, preset: 'custom', waves: { ...s.waves, freq: +(0.8 + r() * 4).toFixed(2), harm: 1 + Math.floor(r() * 4), drift: +((r() - 0.5) * 0.3).toFixed(3), noise: +(r() * 0.5).toFixed(2), amp: +(0.3 + r() * 0.8).toFixed(2) } };
+    return { ...s, seed, preset: 'custom', waves: { ...s.waves, rings: s.waves.rings, freq: +(0.8 + r() * 4).toFixed(2), harm: 1 + Math.floor(r() * 4), drift: +((r() - 0.5) * 0.3).toFixed(3), noise: +(r() * 0.5).toFixed(2), amp: +(0.3 + r() * 0.8).toFixed(2) } };
   }
   if (s.mode === 'lissajous') {
     return { ...s, seed, preset: 'custom', x1: { f: pick(), p: Math.round(r() * 180), a: 1, d: 0 }, y1: { f: pick(), p: 0, a: 1, d: 0 }, duration: 1 };

@@ -52,7 +52,7 @@ export function createAnalyser() {
 
   return {
     features: f,
-    update(t: number, dt: number): Features {
+    update(t: number, dt: number, smooth = 0, sens = 0.5): Features {
       const live = audioBus.sampleInto(freq, wave);
       f.live = live;
       if (live) {
@@ -62,7 +62,9 @@ export function createAnalyser() {
           const a = Math.floor(Math.pow(n, i / BANDS)), b = Math.max(a + 1, Math.floor(Math.pow(n, (i + 1) / BANDS)));
           let m = 0;
           for (let k = a; k < b && k < n; k++) m = Math.max(m, freq[k]);
-          f.spec[i] = m / 255;
+          // rise at once, fall back slowly by the smoothing
+          const v = m / 255;
+          f.spec[i] = v >= f.spec[i] ? v : f.spec[i] * smooth + v * (1 - smooth);
         }
         for (let i = 0; i < 512; i++) f.wave[i] = (wave[i * 2] - 128) / 128;
       } else demo(t);
@@ -73,7 +75,7 @@ export function createAnalyser() {
       f.level = band(0, BANDS);
       // beat: bass jumps well above its recent average
       avg = avg * 0.94 + f.bass * 0.06;
-      f.beat = f.bass > avg * 1.3 && f.bass > 0.18 && t - lastBeat > 0.2;
+      f.beat = f.bass > avg * (1.55 - sens * 0.5) && f.bass > 0.3 - sens * 0.24 && t - lastBeat > 0.2;
       if (f.beat) lastBeat = t;
       f.pulse = f.beat ? 1 : Math.max(0, f.pulse - dt * 3.5);
       return f;

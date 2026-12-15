@@ -19,6 +19,8 @@ export interface RasterOpts {
   bands: number;
   cross: boolean;
   amp: number;
+  /** wiggle frequency multiplier */
+  freq: number;
 }
 
 const sample = (t: Tone, x: number, y: number) => {
@@ -99,7 +101,7 @@ function squiggle(t: Tone, o: RasterOpts): Path[] {
     for (let x = 0; x <= t.w - 1; x += 0.5) {
       const v = sample(t, x, y);
       // darker: faster and taller wiggles
-      phase += 0.15 + v * 1.1;
+      phase += (0.15 + v * 1.1) * o.freq;
       if (v < BLANK) { if (cur.length > 1) row.push(cur); cur = []; continue; }
       cur.push([x, y + Math.sin(phase) * v * sp * 0.5 * o.amp * 1.8]);
     }
@@ -122,7 +124,7 @@ function spiral(t: Tone, o: RasterOpts): Path[] {
     const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
     const inside = x >= 0 && y >= 0 && x <= t.w - 1 && y <= t.h - 1;
     const v = inside ? sample(t, x, y) : 0;
-    phase += 0.6 + v * 1.4;
+    phase += (0.6 + v * 1.4) * o.freq;
     const rr = r + Math.sin(phase) * v * o.spacing * 0.5 * o.amp * 1.8;
     if (inside && v >= BLANK) pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]);
     else pts.push([NaN, NaN]);

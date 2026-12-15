@@ -4,7 +4,7 @@
 // stages whose settings changed.
 // ---------------------------------------------------------------------------
 import { clipToRect, getPaper, mapPaths, optimize, stats, type Path, type PlotStats, type Pt } from '../../shared/plot';
-import { vectorise, type Method, type Tone } from './raster';
+import { blur, vectorise, type Method, type Tone } from './raster';
 import { clamp, mergeKnown } from '../../shared/share';
 
 export interface Settings {
@@ -15,6 +15,11 @@ export interface Settings {
   bands: number;
   cross: boolean;
   amp: number;
+  freq: number;
+  /** soften the image before tracing (px) */
+  smooth: number;
+  /** tone curve: below 1 lifts mid tones, above 1 deepens them */
+  gamma: number;
   brightness: number;
   contrast: number;
   invert: boolean;
@@ -22,12 +27,19 @@ export interface Settings {
   landscape: boolean;
   margin: number;
   scale: number;
+  /** nudge the artwork on the paper, mm */
+  offsetX: number;
+  offsetY: number;
+  /** a border rectangle at the margin */
+  frame: boolean;
   rotate: boolean;
   simplify: number;
   join: number;
   minLen: number;
   order: boolean;
   pen: number;
+  /** draw every line this many times, for darker ink */
+  passes: number;
   merge: boolean;
   travel: boolean;
   drawSpeed: number;
@@ -44,6 +56,9 @@ export const DEFAULTS: Settings = {
   bands: 3,
   cross: true,
   amp: 0.8,
+  freq: 1,
+  smooth: 0,
+  gamma: 1,
   brightness: 0,
   contrast: 1.1,
   invert: false,
@@ -51,12 +66,16 @@ export const DEFAULTS: Settings = {
   landscape: false,
   margin: 15,
   scale: 1,
+  offsetX: 0,
+  offsetY: 0,
+  frame: false,
   rotate: false,
   simplify: 0.05,
   join: 0.2,
   minLen: 0.3,
   order: true,
   pen: 0.35,
+  passes: 1,
   merge: false,
   travel: false,
   drawSpeed: 40,
@@ -76,6 +95,12 @@ export function sanitize(v: unknown): Settings {
   s.margin = clamp(s.margin, 0, 60);
   s.scale = clamp(s.scale, 0.1, 1);
   s.pen = clamp(s.pen, 0.05, 3);
+  s.freq = clamp(s.freq, 0.2, 4);
+  s.smooth = Math.round(clamp(s.smooth, 0, 6));
+  s.gamma = clamp(s.gamma, 0.3, 3);
+  s.offsetX = clamp(s.offsetX, -200, 200);
+  s.offsetY = clamp(s.offsetY, -200, 200);
+  s.passes = Math.round(clamp(s.passes, 1, 4));
   s.drawSpeed = clamp(s.drawSpeed, 1, 500);
   s.travelSpeed = clamp(s.travelSpeed, 1, 1000);
   s.penUp = s.penUp.slice(0, 40);
@@ -105,9 +130,10 @@ export function toneOf(src: Extract<Source, { kind: 'image' }>, s: Settings): To
     let v = 1 - lum;
     v = (v - 0.5) * s.contrast + 0.5 + s.brightness * -0.5;
     if (s.invert) v = 1 - v;
-    data[i] = clamp(v, 0, 1);
+    v = clamp(v, 0, 1);
+    data[i] = s.gamma === 1 ? v : Math.pow(v, s.gamma);
   }
-  return { data, w, h };
+  return blur({ data, w, h }, s.smooth);
 }
 
 export interface Layer { name: string; color: string; paths: Path[] }
@@ -116,7 +142,7 @@ export interface Layer { name: string; color: string; paths: Path[] }
 export function linesOf(src: Source, s: Settings, inkColors: string[]): { w: number; h: number; layers: Layer[] } {
   if (src.kind === 'svg') return { w: src.w, h: src.h, layers: src.layers.map((l, i) => ({ name: `pen ${i + 1}`, color: l.color, paths: l.paths })) };
   const tone = toneOf(src, s);
-  const bands = vectorise(tone, { method: s.method, spacing: s.spacing, angle: s.angle, bands: s.bands, cross: s.cross, amp: s.amp });
+  const bands = vectorise(tone, { method: s.method, spacing: s.spacing, angle: s.angle, bands: s.bands, cross: s.cross, amp: s.amp, freq: s.freq });
   return { w: tone.w, h: tone.h, layers: bands.map((paths, i) => ({ name: bands.length > 1 ? `tone ${i + 1}` : 'ink', color: inkColors[i % inkColors.length], paths })) };
 }
 
@@ -136,13 +162,22 @@ export function place(lines: { w: number; h: number; layers: Layer[] }, s: Setti
   const rot = (q: Pt): Pt => (s.rotate ? [lines.h - q[1], q[0]] : q);
   if (s.rotate) [sw, sh] = [sh, sw];
   const k = Math.min((W - 2 * s.margin) / sw, (H - 2 * s.margin) / sh) * s.scale;
-  const ox = (W - sw * k) / 2, oy = (H - sh * k) / 2;
+  const ox = (W - sw * k) / 2 + s.offsetX, oy = (H - sh * k) / 2 + s.offsetY;
   const tf = (q: Pt): Pt => { const r = rot(q); return [ox + r[0] * k, oy + r[1] * k]; };
   let layers = lines.layers.map((l) => ({ ...l, paths: clipToRect(mapPaths(l.paths, tf), s.margin, s.margin, W - s.margin, H - s.margin) }));
   if (s.merge && layers.length > 1) layers = [{ name: 'ink', color: layers[0].color, paths: layers.flatMap((l) => l.paths) }];
+  if (s.frame && layers.length) {
+    const m = s.margin;
+    const box: Path = [[m, m], [W - m, m], [W - m, H - m], [m, H - m], [m, m]];
+    layers[0] = { ...layers[0], paths: [...layers[0].paths, box] };
+  }
   const all = (ls: Layer[]) => ls.flatMap((l) => l.paths);
   const before = stats(all(layers));
-  const cleaned = layers.map((l) => ({ ...l, paths: optimize(l.paths, { simplify: s.simplify, join: s.join, minLength: s.minLen, order: s.order }) }));
+  const cleaned = layers.map((l) => {
+    const paths = optimize(l.paths, { simplify: s.simplify, join: s.join, minLength: s.minLen, order: s.order });
+    // extra passes go over each line again straight away, back the other way, so the ink stays wet
+    return { ...l, paths: s.passes > 1 ? paths.flatMap((p) => Array.from({ length: s.passes }, (_, i) => (i % 2 ? [...p].reverse() : p))) : paths };
+  });
   // pens are drawn one after another; travel counts each pen from home
   const after = cleaned.map((l) => stats(l.paths)).reduce((a, b) => ({ paths: a.paths + b.paths, points: a.points + b.points, draw: a.draw + b.draw, travel: a.travel + b.travel }), { paths: 0, points: 0, draw: 0, travel: 0 });
   return { W, H, layers: cleaned, before, after };
