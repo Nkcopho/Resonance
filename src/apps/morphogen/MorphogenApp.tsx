@@ -76,8 +76,9 @@ export default function MorphogenApp() {
   // ---- actions ----
   const pick = (id: string) => {
     const p = PRESETS.find((x) => x.id === id)!;
-    update({ preset: id, f: p.f, k: p.k, ...(p.seed ? { seedKind: p.seed } : {}) });
-    eng.current?.reseed();
+    // the engine reseeds when the preset changes, with this preset's feed and kill
+    update({ preset: id, f: p.f, k: p.k, seedKind: p.seed ?? 'spots' });
+    if (id === sRef.current.preset) eng.current?.reseed();
     setPlaying(true);
   };
   const reseed = () => { eng.current?.reseed(); setPlaying(true); };

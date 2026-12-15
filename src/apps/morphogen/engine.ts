@@ -59,6 +59,7 @@ const SEED = HEAD + HASH + `
 uniform float uSeed;
 uniform int uKind;
 uniform float uAspect;
+uniform vec2 uOn; // the reacting state for this feed and kill
 void main() {
   vec2 p = vec2(vUv.x * uAspect, vUv.y);
   vec2 s = vec2(uSeed * 0.0137, uSeed * 0.0071);
@@ -74,14 +75,14 @@ void main() {
     float r = length(p - vec2(uAspect * 0.5, 0.5));
     if (abs(r - 0.28) < 0.01 || abs(r - 0.12) < 0.008) on = 1.0;
   } else if (uKind == 3) {
-    if (hash(floor(vUv * 90.0) + s) > 0.82) on = 1.0;
+    if (hash(floor(p * 40.0) + s) > 0.7) on = 1.0;
   } else {
     float w = sin(p.x * 46.0 + sin(p.y * 6.0 + s.x) * 2.0);
     if (w > 0.94) on = 1.0;
   }
   // a whisper of noise breaks perfect symmetry so patterns can develop
   float jitter = (hash(vUv * 731.0 + s) - 0.5) * 0.02;
-  o = on > 0.5 ? vec4(0.5 + jitter, 0.25 + jitter, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);
+  o = on > 0.5 ? vec4(uOn.x + jitter, uOn.y + jitter, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);
 }`;
 
 const COPY = HEAD + `
@@ -127,6 +128,20 @@ void main() {
 const PROBE = HEAD + `
 uniform sampler2D uState;
 void main() { float v = texture(uState, vUv).g; o = vec4(v * 2.0, fract(v * 510.0), 0.0, 1.0); }`;
+
+/**
+ * The seeded cells start on the reacting ("red") steady state for this feed
+ * and kill, u·v = F + k and u·v² = F(1 − u). The classic fixed seed
+ * (u 0.5, v 0.25) sits below it at high feed, so regimes like Worms and
+ * Bubbles starved and the plate went blank.
+ */
+function seedState(f: number, k: number, map: boolean): [number, number] {
+  if (map) return [0.5, 0.25];
+  const d = 1 - (4 * (f + k) ** 2) / f;
+  if (d < 0) return [0.5, 0.25];
+  const u = (1 - Math.sqrt(d)) / 2;
+  return [u, Math.min(1, (f + k) / u)];
+}
 
 const SEED_IDS: Record<SeedKind, number> = { spots: 0, centre: 1, ring: 2, noise: 3, stripes: 4 };
 const LOOK_IDS: Record<Look, number> = { smooth: 0, contour: 1, relief: 2 };
@@ -190,6 +205,8 @@ export function createEngine(host: HTMLElement, opts: { onTick?: () => void } = 
     gl.uniform1f(U(P.seed, 'uSeed'), (s.seed % 100000) + 1);
     gl.uniform1i(U(P.seed, 'uKind'), SEED_IDS[s.seedKind]);
     gl.uniform1f(U(P.seed, 'uAspect'), a.w / a.h);
+    const [u0, v0] = seedState(s.f, s.k, s.preset === 'map');
+    gl.uniform2f(U(P.seed, 'uOn'), u0, v0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, a.fb);
     gl.viewport(0, 0, a.w, a.h);
     ctx.quad();
@@ -310,7 +327,7 @@ export function createEngine(host: HTMLElement, opts: { onTick?: () => void } = 
       s = next;
       if (!a) { resize(true); return; }
       if (prev && prev.res !== next.res) resize(true);
-      if (prev && (prev.seed !== next.seed || prev.seedKind !== next.seedKind)) seed();
+      if (prev && (prev.seed !== next.seed || prev.seedKind !== next.seedKind || (prev.preset !== next.preset && next.preset !== 'custom'))) seed();
     },
     reseed: seed,
     setPlaying(on) { playing = on; },
