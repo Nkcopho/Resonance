@@ -1,0 +1,362 @@
+// ---------------------------------------------------------------------------
+// MORPHOGEN ENGINE: Gray-Scott reaction-diffusion on the GPU (WebGL2).
+//
+// Two chemicals, U and V, live in the R and G channels of a float texture.
+// Each step: V eats U (U + 2V -> 3V), U is fed in, V is killed off, and both
+// diffuse (V at about half U's rate). The texture wraps, so every pattern is
+// a seamless tile. The loop runs outside React; React pushes settings in.
+// ---------------------------------------------------------------------------
+import { createGL, createTarget, deleteTarget, fitCanvas, hexToRgb, mustCompile, renderToCanvas, type GL, type Target } from '../../shared/gl';
+import { getPalette } from '../../shared/palettes';
+import { PRESETS, type Look, type SeedKind, type Settings } from './state';
+
+const HEAD = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 o;
+`;
+
+const HASH = `
+float hash(vec2 p) { p = fract(p * vec2(443.897, 441.423)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
+`;
+
+const UPDATE = HEAD + `
+uniform sampler2D uState;
+uniform vec2 uTexel;
+uniform float uF, uK, uDu, uDv, uDt, uVary, uMap;
+uniform vec2 uDir;
+uniform vec4 uBrush; // x, y (uv), radius (sim px), mode (0 off, 1 paint, -1 erase)
+void main() {
+  vec2 c = texture(uState, vUv).rg;
+  vec2 e = vec2(uTexel.x, 0.0), n = vec2(0.0, uTexel.y);
+  vec2 lap = -c
+    + 0.2 * (texture(uState, vUv + e).rg + texture(uState, vUv - e).rg + texture(uState, vUv + n).rg + texture(uState, vUv - n).rg)
+    + 0.05 * (texture(uState, vUv + e + n).rg + texture(uState, vUv + e - n).rg + texture(uState, vUv - e + n).rg + texture(uState, vUv - e - n).rg);
+  float F = uF, K = uK;
+  if (uMap > 0.5) {
+    F = mix(0.006, 0.09, vUv.y);
+    K = mix(0.044, 0.07, vUv.x);
+  } else if (uVary > 0.0) {
+    float t = dot(vUv - 0.5, uDir);
+    F = uF * (1.0 + uVary * t * 0.9);
+    K = uK * (1.0 + uVary * t * 0.07);
+  }
+  float u = c.r, v = c.g, uvv = u * v * v;
+  u += uDt * (uDu * lap.r - uvv + F * (1.0 - u));
+  v += uDt * (uDv * lap.g + uvv - (F + K) * v);
+  if (uBrush.w != 0.0) {
+    vec2 d = vUv - uBrush.xy;
+    d -= floor(d + 0.5);
+    d /= uTexel;
+    if (dot(d, d) < uBrush.z * uBrush.z) {
+      if (uBrush.w > 0.0) { u = 0.5; v = 0.25; } else { u = 1.0; v = 0.0; }
+    }
+  }
+  o = vec4(clamp(u, 0.0, 1.0), clamp(v, 0.0, 1.0), 0.0, 1.0);
+}`;
+
+const SEED = HEAD + HASH + `
+uniform float uSeed;
+uniform int uKind;
+uniform float uAspect;
+void main() {
+  vec2 p = vec2(vUv.x * uAspect, vUv.y);
+  vec2 s = vec2(uSeed * 0.0137, uSeed * 0.0071);
+  float on = 0.0;
+  if (uKind == 0) {
+    vec2 g = p * 10.0;
+    vec2 cell = floor(g);
+    if (hash(cell + s) < 0.22 && length(fract(g) - 0.5 - (vec2(hash(cell + s + 3.1), hash(cell + s + 7.7)) - 0.5) * 0.4) < 0.18) on = 1.0;
+  } else if (uKind == 1) {
+    vec2 d = p - vec2(uAspect * 0.5, 0.5);
+    if (max(abs(d.x), abs(d.y)) < 0.05) on = 1.0;
+  } else if (uKind == 2) {
+    float r = length(p - vec2(uAspect * 0.5, 0.5));
+    if (abs(r - 0.28) < 0.01 || abs(r - 0.12) < 0.008) on = 1.0;
+  } else if (uKind == 3) {
+    if (hash(floor(vUv * 90.0) + s) > 0.82) on = 1.0;
+  } else {
+    float w = sin(p.x * 46.0 + sin(p.y * 6.0 + s.x) * 2.0);
+    if (w > 0.94) on = 1.0;
+  }
+  // a whisper of noise breaks perfect symmetry so patterns can develop
+  float jitter = (hash(vUv * 731.0 + s) - 0.5) * 0.02;
+  o = on > 0.5 ? vec4(0.5 + jitter, 0.25 + jitter, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);
+}`;
+
+const COPY = HEAD + `
+uniform sampler2D uState;
+void main() { o = texture(uState, vUv); }`;
+
+const RENDER = HEAD + `
+uniform sampler2D uState;
+uniform vec2 uTexel;
+uniform vec3 uBg, uInk, uAcc;
+uniform float uLevel, uAccent;
+uniform int uLook;
+float V(vec2 uv) { return texture(uState, uv).g; }
+void main() {
+  float v = V(vUv);
+  vec3 col;
+  if (uLook == 1) {
+    float w = max(fwidth(v), 1e-4) * 1.1;
+    col = mix(uBg, uInk, smoothstep(uLevel - w, uLevel + w, v));
+    float line = 1.0 - smoothstep(0.0, w * 1.6, abs(v - (uLevel + 0.09)));
+    col = mix(col, uAcc, line * uAccent);
+  } else if (uLook == 2) {
+    float gx = V(vUv + vec2(uTexel.x, 0.0)) - V(vUv - vec2(uTexel.x, 0.0));
+    float gy = V(vUv + vec2(0.0, uTexel.y)) - V(vUv - vec2(0.0, uTexel.y));
+    vec3 nrm = normalize(vec3(-gx * 9.0, -gy * 9.0, 1.0));
+    vec3 L = normalize(vec3(-0.5, 0.6, 0.65));
+    float diff = max(dot(nrm, L), 0.0);
+    float spec = pow(max(dot(reflect(-L, nrm), vec3(0.0, 0.0, 1.0)), 0.0), 24.0);
+    float t = smoothstep(uLevel - 0.15, uLevel + 0.1, v);
+    vec3 base = mix(uBg, uInk, t);
+    base = mix(base, uAcc, smoothstep(0.3, 0.45, v) * uAccent);
+    col = base * (0.45 + 0.7 * diff) + spec * 0.35;
+  } else {
+    float t = smoothstep(uLevel - 0.12, uLevel + 0.12, v);
+    col = mix(uBg, uInk, t);
+    float band = exp(-pow((v - uLevel - 0.06) / 0.035, 2.0));
+    col = mix(col, uAcc, band * uAccent * 0.85);
+  }
+  o = vec4(col, 1.0);
+}`;
+
+/** v as a byte, for contour tracing */
+const PROBE = HEAD + `
+uniform sampler2D uState;
+void main() { float v = texture(uState, vUv).g; o = vec4(v * 2.0, fract(v * 510.0), 0.0, 1.0); }`;
+
+const SEED_IDS: Record<SeedKind, number> = { spots: 0, centre: 1, ring: 2, noise: 3, stripes: 4 };
+const LOOK_IDS: Record<Look, number> = { smooth: 0, contour: 1, relief: 2 };
+
+export interface MorphogenEngine {
+  set(s: Settings): void;
+  reseed(): void;
+  setPlaying(on: boolean): void;
+  stepOnce(): void;
+  setTool(mode: 'paint' | 'erase' | null): void;
+  canvas(): HTMLCanvasElement;
+  /** render the current state at any size (PNG export); the plate wraps, so it tiles */
+  renderAt(w: number, h: number): HTMLCanvasElement;
+  /** V field at simulation resolution, 0..0.5 */
+  field(): { data: Float32Array; w: number; h: number };
+  stats(): { steps: number; fps: number; w: number; h: number };
+  destroy(): void;
+}
+
+export class NoWebGLError extends Error {}
+
+export function createEngine(host: HTMLElement, opts: { onTick?: () => void } = {}): MorphogenEngine {
+  const canvas = document.createElement('canvas');
+  canvas.style.touchAction = 'none';
+  host.appendChild(canvas);
+  const g = createGL(canvas);
+  if (!g || !g.floatKind) {
+    canvas.remove();
+    throw new NoWebGLError(g ? 'This device cannot render to float textures.' : 'WebGL2 is not available.');
+  }
+  const ctx: GL = g;
+  const { gl } = ctx;
+  const P = {
+    update: mustCompile(gl, UPDATE),
+    seed: mustCompile(gl, SEED),
+    copy: mustCompile(gl, COPY),
+    render: mustCompile(gl, RENDER),
+    probe: mustCompile(gl, PROBE),
+  };
+  const U = (p: WebGLProgram, n: string) => gl.getUniformLocation(p, n);
+
+  let s: Settings | null = null;
+  let a: Target | null = null;
+  let b: Target | null = null;
+  let playing = true;
+  let tool: 'paint' | 'erase' | null = null;
+  let brush: { x: number; y: number } | null = null;
+  let steps = 0;
+  let raf = 0;
+  let frames = 0, fpsAt = performance.now(), fps = 0;
+  let pendingStep = false;
+
+  const simSize = () => {
+    const r = s?.res ?? 0.5;
+    return [Math.max(32, Math.round(canvas.clientWidth * r)), Math.max(32, Math.round(canvas.clientHeight * r))];
+  };
+
+  const seed = () => {
+    if (!a || !b || !s) return;
+    gl.useProgram(P.seed);
+    gl.uniform1f(U(P.seed, 'uSeed'), (s.seed % 100000) + 1);
+    gl.uniform1i(U(P.seed, 'uKind'), SEED_IDS[s.seedKind]);
+    gl.uniform1f(U(P.seed, 'uAspect'), a.w / a.h);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, a.fb);
+    gl.viewport(0, 0, a.w, a.h);
+    ctx.quad();
+    steps = 0;
+  };
+
+  /** (re)build sim targets at the current size, carrying the old pattern over */
+  const resize = (force = false) => {
+    const changed = fitCanvas(canvas, 2);
+    const [w, h] = simSize();
+    if (!force && a && a.w === w && a.h === h) return changed;
+    const na = createTarget(ctx, w, h, 'linear');
+    const nb = createTarget(ctx, w, h, 'linear');
+    if (a) {
+      gl.useProgram(P.copy);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, a.tex);
+      gl.uniform1i(U(P.copy, 'uState'), 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, na.fb);
+      gl.viewport(0, 0, w, h);
+      ctx.quad();
+      deleteTarget(gl, a);
+      deleteTarget(gl, b);
+      a = na; b = nb;
+    } else {
+      a = na; b = nb;
+      seed();
+    }
+    return true;
+  };
+
+  const step = (n: number, dt: number) => {
+    if (!a || !b || !s) return;
+    const preset = PRESETS.find((p) => p.id === s!.preset);
+    gl.useProgram(P.update);
+    gl.uniform2f(U(P.update, 'uTexel'), 1 / a.w, 1 / a.h);
+    gl.uniform1f(U(P.update, 'uF'), s.f);
+    gl.uniform1f(U(P.update, 'uK'), s.k);
+    gl.uniform1f(U(P.update, 'uDu'), s.du);
+    gl.uniform1f(U(P.update, 'uDv'), s.du * s.ratio);
+    gl.uniform1f(U(P.update, 'uDt'), dt);
+    gl.uniform1f(U(P.update, 'uVary'), s.vary);
+    gl.uniform1f(U(P.update, 'uMap'), preset?.id === 'map' ? 1 : 0);
+    const ang = (s.varyAngle * Math.PI) / 180;
+    gl.uniform2f(U(P.update, 'uDir'), Math.cos(ang), Math.sin(ang));
+    const br = brush && tool ? [brush.x, brush.y, (s.brush * (s.res ?? 0.5)) / 1, tool === 'paint' ? 1 : -1] : [0, 0, 0, 0];
+    gl.uniform4f(U(P.update, 'uBrush'), br[0], br[1], br[2], br[3]);
+    gl.uniform1i(U(P.update, 'uState'), 0);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.viewport(0, 0, a.w, a.h);
+    for (let i = 0; i < n; i++) {
+      gl.bindTexture(gl.TEXTURE_2D, a.tex);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, b.fb);
+      ctx.quad();
+      [a, b] = [b, a];
+    }
+    if (dt > 0) steps += n;
+  };
+
+  const draw = (fb: WebGLFramebuffer | null, w: number, h: number) => {
+    if (!a || !s) return;
+    const pal = getPalette(s.pal);
+    const [bg, ink] = s.invert ? [pal.ink, pal.bg] : [pal.bg, pal.ink];
+    gl.useProgram(P.render);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, a.tex);
+    gl.uniform1i(U(P.render, 'uState'), 0);
+    gl.uniform2f(U(P.render, 'uTexel'), 1 / a.w, 1 / a.h);
+    gl.uniform3fv(U(P.render, 'uBg'), hexToRgb(bg));
+    gl.uniform3fv(U(P.render, 'uInk'), hexToRgb(ink));
+    gl.uniform3fv(U(P.render, 'uAcc'), hexToRgb(pal.accent));
+    gl.uniform1f(U(P.render, 'uLevel'), s.level);
+    gl.uniform1f(U(P.render, 'uAccent'), s.accent);
+    gl.uniform1i(U(P.render, 'uLook'), LOOK_IDS[s.look]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.viewport(0, 0, w, h);
+    ctx.quad();
+  };
+
+  const frame = () => {
+    raf = requestAnimationFrame(frame);
+    if (!s) return;
+    resize();
+    if (playing) step(s.speed, 1);
+    else if (pendingStep) step(1, 1);
+    else if (brush && tool) step(1, 0);
+    pendingStep = false;
+    draw(null, canvas.width, canvas.height);
+    frames++;
+    const now = performance.now();
+    if (now - fpsAt > 500) { fps = Math.round((frames * 1000) / (now - fpsAt)); frames = 0; fpsAt = now; opts.onTick?.(); }
+  };
+
+  // ---- painting ----
+  const toUv = (e: PointerEvent) => {
+    const r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / r.width, y: 1 - (e.clientY - r.top) / r.height };
+  };
+  const down = (e: PointerEvent) => {
+    if (!tool || e.button > 0) return;
+    canvas.setPointerCapture(e.pointerId);
+    brush = toUv(e);
+  };
+  const move = (e: PointerEvent) => { if (brush) brush = toUv(e); };
+  const up = () => { brush = null; };
+  canvas.addEventListener('pointerdown', down);
+  canvas.addEventListener('pointermove', move);
+  canvas.addEventListener('pointerup', up);
+  canvas.addEventListener('pointercancel', up);
+
+  const lost = (e: Event) => { e.preventDefault(); cancelAnimationFrame(raf); };
+  canvas.addEventListener('webglcontextlost', lost);
+  raf = requestAnimationFrame(frame);
+
+  return {
+    set(next) {
+      const prev = s;
+      s = next;
+      if (!a) { resize(true); return; }
+      if (prev && prev.res !== next.res) resize(true);
+      if (prev && (prev.seed !== next.seed || prev.seedKind !== next.seedKind)) seed();
+    },
+    reseed: seed,
+    setPlaying(on) { playing = on; },
+    stepOnce() { pendingStep = true; },
+    setTool(m) { tool = m; canvas.style.cursor = m ? 'crosshair' : ''; },
+    canvas: () => canvas,
+    renderAt(w, h) {
+      return renderToCanvas(gl, w, h, (fb, W, H) => draw(fb, W, H));
+    },
+    field() {
+      if (!a) return { data: new Float32Array(0), w: 0, h: 0 };
+      const { w, h } = a;
+      const tex = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      const fb = gl.createFramebuffer()!;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      gl.useProgram(P.probe);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, a.tex);
+      gl.uniform1i(U(P.probe, 'uState'), 0);
+      gl.viewport(0, 0, w, h);
+      ctx.quad();
+      const px = new Uint8Array(w * h * 4);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.deleteFramebuffer(fb);
+      gl.deleteTexture(tex);
+      const data = new Float32Array(w * h);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = ((h - 1 - y) * w + x) * 4;
+          data[y * w + x] = px[i] / 510;
+        }
+      }
+      return { data, w, h };
+    },
+    stats: () => ({ steps, fps, w: a?.w ?? 0, h: a?.h ?? 0 }),
+    destroy() {
+      cancelAnimationFrame(raf);
+      canvas.removeEventListener('webglcontextlost', lost);
+      deleteTarget(gl, a); deleteTarget(gl, b);
+      Object.values(P).forEach((p) => gl.deleteProgram(p));
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      canvas.remove();
+    },
+  };
+}

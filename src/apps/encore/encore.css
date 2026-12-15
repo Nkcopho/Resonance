@@ -1,0 +1,7 @@
+/* Encore extras on top of the suite tool layout */
+.encore .en-drop { position: absolute; inset: 0 0 32px; }
+.en-maps { display: grid; gap: 2px; margin-bottom: 12px; }
+.en-map { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; min-height: 28px; font-size: var(--fs-sm); }
+.tshell-stage:fullscreen { padding: 0; }
+.tshell-stage:fullscreen .tshell-host { border-radius: 0; box-shadow: none; }
+.tshell-stage:fullscreen .tshell-status, .tshell-stage:fullscreen .tshell-hint { display: none; }

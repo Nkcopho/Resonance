@@ -95,7 +95,113 @@ const tessera: Draw = (ctx, w, h, ink, accent) => {
   }
 };
 
+
+// Turing spots: Morphogen's cover
+const morphogen: Draw = (ctx, w, h, ink, accent) => {
+  const r = rng(23);
+  ctx.lineWidth = 1.4;
+  for (let i = 0; i < 70; i++) {
+    const x = r() * w, y = r() * h, rad = 5 + r() * 9;
+    ctx.strokeStyle = r() < 0.1 ? accent : ink;
+    ctx.globalAlpha = 0.8;
+    for (let k = 0; k < 3; k++) {
+      const rr = rad - k * 3;
+      if (rr <= 1) break;
+      ctx.beginPath();
+      ctx.ellipse(x, y, rr, rr * (0.8 + r() * 0.3), r() * 3, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+};
+
+// a decaying harmonograph: Pendula's cover
+const pendula: Draw = (ctx, w, h, ink, accent) => {
+  ctx.lineWidth = 0.6;
+  ctx.globalAlpha = 0.75;
+  const R = Math.min(w, h) * 0.42;
+  const n = 5000;
+  ctx.beginPath();
+  for (let i = 0; i <= n; i++) {
+    const t = (i / n) * 90;
+    const x = R * (0.5 * Math.sin(2.01 * t) * Math.exp(-0.012 * t) + 0.5 * Math.sin(3 * t + 1.6) * Math.exp(-0.02 * t));
+    const y = R * (0.5 * Math.sin(3 * t + 0.5) * Math.exp(-0.02 * t) + 0.5 * Math.sin(2 * t) * Math.exp(-0.05 * t));
+    if (i) ctx.lineTo(w / 2 + x * 1.5, h / 2 + y); else ctx.moveTo(w / 2 + x * 1.5, h / 2 + y);
+    if (i === Math.floor(n * 0.7)) { ctx.strokeStyle = ink; ctx.stroke(); ctx.beginPath(); ctx.moveTo(w / 2 + x * 1.5, h / 2 + y); }
+  }
+  ctx.strokeStyle = accent;
+  ctx.stroke();
+};
+
+// a ring of spectrum rays: Encore's cover
+const encore: Draw = (ctx, w, h, ink, accent) => {
+  const r = rng(5);
+  const cx = w / 2, cy = h / 2, r0 = Math.min(w, h) * 0.18;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 120; i++) {
+    const a = (i / 120) * Math.PI * 2;
+    const v = Math.pow(r(), 2) * 0.8 + 0.2 * Math.abs(Math.sin(a * 3));
+    ctx.strokeStyle = v > 0.7 ? accent : ink;
+    ctx.globalAlpha = 0.85;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+    ctx.lineTo(cx + Math.cos(a) * (r0 + v * r0 * 1.6), cy + Math.sin(a) * (r0 + v * r0 * 1.6));
+    ctx.stroke();
+  }
+};
+
+// moire gratings: Fragment's cover
+const fragment: Draw = (ctx, w, h, ink, accent) => {
+  ctx.lineWidth = 1;
+  for (let k = 0; k < 2; k++) {
+    ctx.strokeStyle = k ? accent : ink;
+    ctx.globalAlpha = k ? 0.6 : 0.8;
+    for (let x = -w; x < w * 2; x += 6) {
+      ctx.beginPath();
+      for (let y = 0; y <= h; y += 4) {
+        const xx = x + y * (k ? 0.12 : 0) + Math.sin(y * 0.03 + x * 0.01) * 6;
+        if (y) ctx.lineTo(xx, y); else ctx.moveTo(xx, y);
+      }
+      ctx.stroke();
+    }
+  }
+};
+
+// hatched sphere on a sheet: Platen's cover
+const platen: Draw = (ctx, w, h, ink, accent) => {
+  const pw = h * 0.72, ph = h * 0.86, px = (w - pw) / 2, py = (h - ph) / 2;
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = ink;
+  ctx.globalAlpha = 0.3;
+  ctx.strokeRect(px, py, pw, ph);
+  const cx = w / 2, cy = h / 2, R = pw * 0.32;
+  ctx.globalAlpha = 0.85;
+  ctx.lineWidth = 0.8;
+  for (let pass = 0; pass < 2; pass++) {
+    ctx.strokeStyle = pass ? accent : ink;
+    for (let o = -R; o <= R; o += 3.2) {
+      // shading: lines only where the sphere is dark enough for this pass
+      ctx.beginPath();
+      let down = false;
+      for (let s = -R; s <= R; s += 1.5) {
+        const a = pass ? -Math.PI / 4 : Math.PI / 4;
+        const x = cx + Math.cos(a) * s - Math.sin(a) * o, y = cy + Math.sin(a) * s + Math.cos(a) * o;
+        const d = Math.hypot(x - cx, y - cy) / R;
+        const light = Math.hypot(x - (cx - R * 0.35), y - (cy - R * 0.35)) / (R * 1.6);
+        const on = d < 1 && light > (pass ? 0.75 : 0.45);
+        if (on && !down) { ctx.moveTo(x, y); down = true; } else if (on) ctx.lineTo(x, y); else down = false;
+      }
+      ctx.stroke();
+    }
+  }
+};
+
 const ART: Record<string, Draw> = {
+  morphogen,
+  pendula,
+  encore,
+  fragment,
+  platen,
   tessera,
   sketchbook,
   cymatica: chladni(3, 5, 70000),

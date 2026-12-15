@@ -1,0 +1,66 @@
+// ---------------------------------------------------------------------------
+// Encore settings: the scene, the performable controls, and the colour.
+// Every control in PARAMS can be moved by a MIDI knob (MIDI learn).
+// ---------------------------------------------------------------------------
+import { clamp, mergeKnown } from '../../shared/share';
+
+export type SceneId = 'halo' | 'scope' | 'ridges' | 'swarm' | 'tunnel' | 'mirror';
+
+export const SCENES: { id: SceneId; name: string; blurb: string; shape: string }[] = [
+  { id: 'halo', name: 'Halo', blurb: 'The spectrum as a ring of rays', shape: 'Ray spread' },
+  { id: 'scope', name: 'Scope', blurb: 'The waveform itself, line or XY figure', shape: 'Line to XY' },
+  { id: 'ridges', name: 'Ridges', blurb: 'Spectrum history as a landscape', shape: 'Perspective' },
+  { id: 'swarm', name: 'Swarm', blurb: 'Particles that burst on every beat', shape: 'Swirl' },
+  { id: 'tunnel', name: 'Tunnel', blurb: 'Polygons rushing toward you', shape: 'Sides' },
+  { id: 'mirror', name: 'Mirror', blurb: 'A kaleidoscope of the waveform', shape: 'Curl' },
+];
+
+export interface Params {
+  /** how hard the visuals react */
+  gain: number;
+  /** feedback: how much of the last frame stays */
+  trails: number;
+  /** feedback zoom per frame, −1..1 */
+  zoom: number;
+  /** feedback spin per frame, −1..1 */
+  spin: number;
+  /** n-fold symmetry */
+  sym: number;
+  /** the scene's own control, 0..1 */
+  shape: number;
+  accent: number;
+  weight: number;
+}
+
+export type ParamKey = keyof Params;
+
+export const PARAMS: { key: ParamKey; label: string; min: number; max: number; step: number; hint?: string }[] = [
+  { key: 'gain', label: 'Reactivity', min: 0.2, max: 3, step: 0.01, hint: 'How hard the scene answers the sound.' },
+  { key: 'trails', label: 'Trails', min: 0, max: 0.97, step: 0.01, hint: 'How much of the last frame stays.' },
+  { key: 'zoom', label: 'Feedback zoom', min: -1, max: 1, step: 0.01, hint: 'Trails drift outward or inward.' },
+  { key: 'spin', label: 'Feedback spin', min: -1, max: 1, step: 0.01 },
+  { key: 'sym', label: 'Symmetry', min: 1, max: 12, step: 1 },
+  { key: 'shape', label: 'Shape', min: 0, max: 1, step: 0.01 },
+  { key: 'accent', label: 'Accent', min: 0, max: 1, step: 0.01, hint: 'How often peaks and beats flash in the accent colour.' },
+  { key: 'weight', label: 'Line weight', min: 0.5, max: 6, step: 0.1 },
+];
+
+export interface Settings {
+  scene: SceneId;
+  pal: string;
+  p: Params;
+}
+
+export const DEFAULTS: Settings = {
+  scene: 'halo',
+  pal: 'noir',
+  p: { gain: 1, trails: 0.7, zoom: 0.25, spin: 0.1, sym: 2, shape: 0.5, accent: 0.5, weight: 1.6 },
+};
+
+export function sanitize(v: unknown): Settings {
+  const s = mergeKnown(DEFAULTS, v);
+  if (!SCENES.some((x) => x.id === s.scene)) s.scene = 'halo';
+  for (const d of PARAMS) s.p[d.key] = clamp(s.p[d.key], d.min, d.max);
+  s.p.sym = Math.round(s.p.sym);
+  return s;
+}
