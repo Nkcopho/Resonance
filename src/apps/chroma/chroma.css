@@ -1,0 +1,34 @@
+/* Chroma: swatches and the contrast matrix sit over the stage card. */
+.ch-overlay { position: absolute; inset: 16px 16px 48px; z-index: 2; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-2); background: var(--c-bg-container); }
+@media (max-width: 720px) { .ch-overlay { inset: 8px 8px 40px; } }
+
+.ch-swatches { display: flex; height: 100%; }
+.ch-swatch { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 14px 12px; transition: flex var(--motion); }
+.ch-swatch:hover { flex: 1.25; }
+.ch-roles { display: flex; flex-wrap: wrap; gap: 4px; }
+.ch-roles span { padding: 1px 7px; border-radius: 10px; border: 1px solid currentColor; font-size: 11px; opacity: 0.85; }
+.ch-swatch-foot { display: grid; gap: 6px; }
+.ch-hex { position: relative; display: inline-flex; font-family: var(--font-mono); font-size: 18px; font-weight: 600; letter-spacing: 0.02em; cursor: pointer; }
+.ch-hex input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; border: 0; padding: 0; }
+.ch-meta { font-family: var(--font-mono); font-size: 11px; opacity: 0.78; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-lock { justify-self: start; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px; border-radius: 12px; border: 1px solid currentColor; background: transparent; color: inherit; font-size: 12px; cursor: pointer; opacity: 0.65; }
+.ch-lock:hover, .ch-lock.on { opacity: 1; }
+.ch-lock.on { background: currentColor; }
+.ch-lock.on, .ch-lock.on svg { color: inherit; }
+.ch-swatch .ch-lock.on { color: inherit; }
+.ch-lock.on > * { filter: invert(1); }
+
+.ch-matrix { display: grid; height: 100%; grid-auto-rows: 1fr; grid-template-rows: 34px; font-size: var(--fs-sm); }
+.ch-matrix-head { display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 11px; color: var(--c-text-tertiary); }
+.ch-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.ch-cell b { font-size: 22px; line-height: 1; }
+.ch-cell small { font-family: var(--font-mono); font-size: 11px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
+
+.ch-saved { display: flex; align-items: center; gap: 6px; }
+.ch-saved .tshell-item { flex: 1; min-width: 0; }
+.ch-chips { display: inline-flex; flex: none; }
+.ch-chips i { width: 14px; height: 14px; border-radius: 50%; margin-left: -4px; box-shadow: 0 0 0 1.5px var(--c-bg-container); }
+.ch-role-preview { display: grid; gap: 2px; margin: 4px 0 12px; padding: 12px; border-radius: var(--radius); box-shadow: inset 0 0 0 1px var(--c-fill-secondary); }
+.ch-role-preview small { font-family: var(--font-mono); font-size: 11px; opacity: 0.8; }
+.ch-export-strip { display: flex; height: 64px; border-radius: var(--radius); overflow: hidden; margin-bottom: 10px; }
+.ch-export-strip i { flex: 1; }

@@ -19,6 +19,11 @@ shape, record and export.
 | **Encore** *(working name)* | Live audio visuals to perform with: six scenes driven by the mic, an audio file or a demo signal; MIDI learn for every control, pads switch scenes, full-screen Perform, video recording with sound. | New |
 | **Fragment** *(working name)* | Live GLSL shader playground: compiles as you type, comments turn uniforms into sliders, palette and mic built in, Shadertoy `mainImage` runs as-is, print-size stills. | New |
 | **Platen** *(working name)* | Plotter and print prep: SVGs from any tool or any image become clean pen paths on paper (hatching, squiggle, contours, spiral), simplified, joined and reordered. Layered SVG, per-pen ZIP, G-code. | New |
+| **Arbor** *(working name)* | Plants, trees and space-filling curves: an L-system grammar editor (stochastic rules, jitter, tropism, wind) and space-colonisation trees that grow toward scattered leaves. Ferns, oaks, roots, coral, dragon and Hilbert curves. Plotter SVG and PNG. | New |
+| **Facet** *(working name)* | Voronoi and Delaunay: scatter points (random, Poisson, hex, golden spiral, clusters), relax them with Lloyd's algorithm, draw mosaics, stained glass, cells, low-poly or meshes. Drop a photo for colour and weighted stippling. Filled SVG, plotter SVG, PNG. | New |
+| **Glyph** *(working name)* | Generative type from the fonts on your device: halftone dots, hatching, topographic rings, flow lines, sliced waves and a particle swarm you can push. Two-pen plotter SVG, PNG and video. | New |
+| **Static** *(working name)* | Glitch and image effects on any picture: a reorderable stack of pixel sort, datamosh, channel shift, wave, dither (Floyd, Atkinson, Bayer) and halftone in the suite inks, pixelate, posterize, scanlines and grain. Live flicker, full-size PNG and JPEG. | New |
+| **Chroma** *(working name)* | Palette lab: harmony rules in OKLCH, colours from a photo (k-means), locks, contrast matrix, poster preview. "Add to suite palettes" puts the palette in every native tool's picker. CSS, JSON, GPL and SVG export. | New |
 
 Tool names are working names; change them in `src/suite/tools.ts`.
 
@@ -27,6 +32,10 @@ gallery" in the command palette) keeps the current view, with a thumbnail, in
 one gallery on the home screen. Click an item to reopen it with its exact
 settings. The gallery lives in this browser; Export / Import moves it as a
 JSON file.
+
+**Palettes.** Every native tool draws with the suite palettes (background, ink,
+accent). Palettes made in Chroma and added to the suite join that list in this
+browser. Sketchbook and the framed tools keep their own colour systems.
 
 ## Run it
 
@@ -55,8 +64,9 @@ src/
                            share-link codec, router, theme, audio bus
                            (mic or file), MIDI bus, WebGL helpers, plot
                            geometry (SVG in/out, path ordering, G-code),
-                           video recorder, hotkeys, storage, toasts,
-                           gallery, PWA
+                           video recorder, seeded random and noise,
+                           picture open/drop/paste, hotkeys, storage,
+                           toasts, gallery, PWA
   apps/sketch/             Sketchbook
     SketchApp.tsx          the tool's UI
     engine/                p5 render loop + 24 generators ("modes")
@@ -67,6 +77,11 @@ src/
   apps/encore/             Encore: audio features, scenes, MIDI learn
   apps/fragment/           Fragment: shader runner, starter sketches, editor
   apps/platen/             Platen: image-to-line methods, paper pipeline, preview
+  apps/arbor/              Arbor: L-system rewriting + turtle, space colonisation
+  apps/facet/              Facet: seeding, Lloyd relaxation, cell and mesh rendering
+  apps/glyph/              Glyph: text mask, distance field, the six looks
+  apps/static/             Static: effect definitions and the stack runner
+  apps/chroma/             Chroma: OKLCH colour maths, generator, poster, file formats
 public/tools/
   bridge.js, bridge.css    connects a framed tool to the suite
   cymatica/, nodal/,       the tools' own pages (generated, see below)

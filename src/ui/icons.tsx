@@ -128,3 +128,31 @@ export const IconPlaten = (p: P) => (
     <path d="M5.5 10.5c1-3 2-3 2.5-1s1.5 2 2.5-1.5M8 2v3.5" />
   </I>
 );
+export const IconArbor = (p: P) => (
+  <I {...p}>
+    <path d="M8 14.5V8M8 10.5 4.5 7M8 8.5l3.5-3.5M4.5 7 3 4.5M4.5 7 6 4M11.5 5 10.5 2.5M11.5 5l2-1.5M8 8V5.5" />
+  </I>
+);
+export const IconFacet = (p: P) => (
+  <I {...p}>
+    <path d="M2.5 2.5h11v11h-11zM2.5 7 6.5 6l2-3.5M6.5 6l1.5 4 5.5-1.5M8 10l-2 3.5M8 10l-5.5 1" />
+  </I>
+);
+export const IconGlyph = (p: P) => (
+  <I {...p}>
+    <path d="M3 13 7 3h2l4 10M4.6 9.5h6.8" />
+    <path d="M2 6h1.5M12.5 6H14" strokeWidth={1.2} />
+  </I>
+);
+export const IconStatic = (p: P) => (
+  <I {...p}>
+    <path d="M2.5 3.5h7M5 6h8.5M2.5 8.5h5M6.5 11h7M2.5 13.5h9" />
+  </I>
+);
+export const IconChroma = (p: P) => (
+  <I {...p}>
+    <circle cx="6" cy="6" r="3.5" />
+    <circle cx="10" cy="6" r="3.5" />
+    <circle cx="8" cy="10" r="3.5" />
+  </I>
+);
