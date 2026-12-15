@@ -6,6 +6,7 @@
 // lines run along the edges, slices shift sideways, the swarm assembles.
 // ---------------------------------------------------------------------------
 import { clamp, mergeKnown } from '../../shared/share';
+import { FX_DEFAULT, sanitizeFx, type ColourFx } from '../../shared/colour';
 
 export type Mode = 'dots' | 'hatch' | 'rings' | 'flow' | 'slice' | 'swarm';
 export type Font = 'sans' | 'serif' | 'mono' | 'display' | 'rounded' | 'condensed';
@@ -44,6 +45,8 @@ export interface Settings {
   push: number;
   /** swarm: how quickly particles spring home */
   spring: number;
+  /** shared colour effects */
+  fx: ColourFx;
   accent: number;
   count: number;
   animate: boolean;
@@ -76,6 +79,7 @@ export const DEFAULTS: Settings = {
   pulse: 0.28,
   push: 1,
   spring: 1,
+  fx: FX_DEFAULT,
   accent: 0.06,
   count: 3500,
   animate: true,
@@ -129,11 +133,12 @@ export function sanitize(v: unknown): Settings {
   s.pulse = clamp(s.pulse, 0, 1);
   s.push = clamp(s.push, 0, 4);
   s.spring = clamp(s.spring, 0.1, 4);
+  s.fx = sanitizeFx(s.fx);
   return s;
 }
 
 export function applyPreset(cur: Settings, p: Preset): Settings {
-  return sanitize({ ...DEFAULTS, text: cur.text, font: cur.font, weight: cur.weight, italic: cur.italic, tracking: cur.tracking, leading: cur.leading, scale: cur.scale, align: cur.align, pal: cur.pal, seed: cur.seed, ...p.s, preset: p.id });
+  return sanitize({ ...DEFAULTS, text: cur.text, font: cur.font, weight: cur.weight, italic: cur.italic, tracking: cur.tracking, leading: cur.leading, scale: cur.scale, align: cur.align, fx: cur.fx, pal: cur.pal, seed: cur.seed, ...p.s, preset: p.id });
 }
 
 /** fonts already on the device: no downloads, works offline */

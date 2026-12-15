@@ -5,6 +5,7 @@
 // ---------------------------------------------------------------------------
 import { clamp } from '../../shared/share';
 import { EFFECTS, getEffect, type Params, type Val } from './effects';
+import { FX_DEFAULT, sanitizeFx, type ColourFx } from '../../shared/colour';
 
 export type Mask = 'all' | 'light' | 'dark';
 /** mix: how much of the effect shows (0..1); mask: only on the light or dark parts of what comes in, split at maskAt */
@@ -16,6 +17,8 @@ export interface Settings {
   pal: string;
   /** reseed random effects several times a second */
   live: boolean;
+  /** shared colour effects: turn the inks, or map tones to a ramp */
+  fx: ColourFx;
   preset: string;
 }
 
@@ -45,7 +48,7 @@ export const PRESETS: Preset[] = [
   { id: 'arcade', name: '8-bit', blurb: 'Eight colours, pixel grid', stack: [['pixelate', { size: 6 }], ['dither', { method: 'bayer4', colours: 'rgb', scale: 6 }]] },
 ];
 
-export const DEFAULTS: Settings = { stack: PRESETS[2].stack.map(([k, p]) => makeEffect(k, p)), seed: 1215, pal: 'paper', live: false, preset: 'vhs' };
+export const DEFAULTS: Settings = { stack: PRESETS[2].stack.map(([k, p]) => makeEffect(k, p)), seed: 1215, pal: 'paper', live: false, fx: FX_DEFAULT, preset: 'vhs' };
 
 export function fromPreset(cur: Settings, p: Preset): Settings {
   return { ...cur, stack: p.stack.map(([k, q]) => makeEffect(k, q)), preset: p.id };
@@ -59,6 +62,7 @@ export function sanitize(v: unknown): Settings {
   if (typeof o.seed === 'number' && Number.isFinite(o.seed)) out.seed = o.seed;
   if (typeof o.pal === 'string') out.pal = o.pal;
   if (typeof o.live === 'boolean') out.live = o.live;
+  out.fx = sanitizeFx(o.fx);
   if (typeof o.preset === 'string') out.preset = o.preset;
   if (Array.isArray(o.stack)) {
     out.stack = o.stack.slice(0, 16).flatMap((e): Effect[] => {

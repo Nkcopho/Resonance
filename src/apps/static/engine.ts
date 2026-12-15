@@ -4,6 +4,7 @@
 // result fitted to the stage. Export runs the same stack at full size.
 // ---------------------------------------------------------------------------
 import { getPalette } from '../../shared/palettes';
+import { fxPalette, makeRamp } from '../../shared/colour';
 import { fbm2 } from '../../shared/random';
 import { pictureData, type Picture } from '../../shared/image';
 import { getEffect, type Img } from './effects';
@@ -110,13 +111,16 @@ export function createEngine(host: HTMLElement): StaticEngine {
   function run(src: ImageData, st: Settings, t: number): ImageData {
     let img: Img = { d: new Uint8ClampedArray(src.data), w: src.width, h: src.height };
     const scale = Math.max(src.width, src.height) / 1000;
+    const time = t * 0.1;
+    const palette = fxPalette(getPalette(st.pal), st.fx, time);
+    const ramp = st.fx.mode === 'palette' ? null : makeRamp(getPalette(st.pal), st.fx, time);
     for (const e of st.stack) {
       if (!e.on) continue;
       const def = getEffect(e.kind);
       if (!def) continue;
       const blend = e.mix < 1 || e.mask !== 'all';
       const before = blend ? img.d.slice() : null;
-      img = def.apply(img, e.p, { pal: st.pal, seed: st.seed, tick: t, scale });
+      img = def.apply(img, e.p, { palette, ramp, seed: st.seed, tick: t, scale });
       if (before) mixBack(img.d, before, e.mix, e.mask, e.maskAt);
     }
     return new ImageData(img.d as Uint8ClampedArray<ArrayBuffer>, img.w, img.h);
@@ -143,15 +147,15 @@ export function createEngine(host: HTMLElement): StaticEngine {
     raf = requestAnimationFrame(frame);
     size();
     if (!s) return;
-    const k = JSON.stringify([s.stack.map((e) => [e.kind, e.on, e.p, e.mix, e.mask, e.maskAt]), s.pal, s.seed]);
+    const k = JSON.stringify([s.stack.map((e) => [e.kind, e.on, e.p, e.mix, e.mask, e.maskAt]), s.pal, s.seed, s.fx]);
     if (k !== key) { key = k; process(); }
     else if (s.live && now - lastTick > Math.max(90, ms * 1.5)) {
       lastTick = now;
-      if (s.stack.some((e) => e.on && (getEffect(e.kind)?.random || e.kind === 'wave'))) { tick++; process(); }
+      if (s.fx.spin || s.stack.some((e) => e.on && (getEffect(e.kind)?.random || e.kind === 'wave'))) { tick++; process(); }
     }
     if (!dirty) return;
     dirty = false;
-    const pal = getPalette(s.pal);
+    const pal = fxPalette(getPalette(s.pal), s.fx, tick * 0.1);
     ctx.fillStyle = pal.bg;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const m = Math.min(canvas.width, canvas.height) * 0.04;

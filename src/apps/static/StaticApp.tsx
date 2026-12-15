@@ -11,6 +11,7 @@ import { ADDABLE, PRESETS, fromPreset, makeEffect, sanitize, type Effect, type M
 import { getEffect, type Val } from './effects';
 import { ShellGroup, ShellItem, ToolShell } from '../../suite/ToolShell';
 import { ExportDialog, PaletteSwatches } from '../../suite/ToolWidgets';
+import { ColourFxControls } from '../../suite/ColourFx';
 import { useToolCommands } from '../../suite/commands';
 import type { Command } from '../../ui/CommandPalette';
 import { Button, Panel, Segmented, Select, Slider, Switch } from '../../ui/components';
@@ -217,7 +218,8 @@ export default function StaticApp() {
             </div>
             <Panel title="Inks" icon={<IconPalette />}>
               <PaletteSwatches value={s.pal} onChange={(pal) => style({ pal })} />
-              <p className="field-hint">Dither and Halftone print with these inks; the stage background uses the paper colour.</p>
+              <p className="field-hint">Dither, Halftone, Gradient map, Edges and Vignette use these inks; the stage background uses the paper colour.</p>
+              <ColourFxControls value={s.fx} pal={s.pal} onChange={(fx) => style({ fx })} hint={s.fx.mode === 'palette' ? 'Hue rotate turns the inks. Spin needs Live on.' : 'Gradient map follows this ramp from shadows to lights. Spin needs Live on.'} />
             </Panel>
           </>
         ),

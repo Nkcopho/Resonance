@@ -10,6 +10,7 @@
 // ---------------------------------------------------------------------------
 import { clamp, mergeKnown } from '../../shared/share';
 import { rng } from '../../shared/random';
+import { FX_DEFAULT, sanitizeFx, type ColourFx } from '../../shared/colour';
 
 export type Mode = 'lsystem' | 'grow';
 export type Blossom = 'dot' | 'leaf' | 'star' | 'ring';
@@ -77,6 +78,8 @@ export interface Settings {
   mirror: boolean;
   /** grow animation speed, screen only */
   speed: number;
+  /** shared colour effects: palette, ramp or spectrum, hue, shift, spin */
+  fx: ColourFx;
   preset: string;
 }
 
@@ -96,6 +99,7 @@ export const DEFAULTS: Settings = {
   copies: 1,
   mirror: false,
   speed: 1,
+  fx: FX_DEFAULT,
   preset: 'plant',
 };
 
@@ -153,6 +157,7 @@ export function sanitize(v: unknown): Settings {
   s.blossomSize = clamp(s.blossomSize, 0.2, 4);
   s.copies = Math.round(clamp(s.copies, 1, 12));
   s.speed = clamp(s.speed, 0.1, 5);
+  s.fx = sanitizeFx(s.fx);
   s.g.leaves = Math.round(clamp(s.g.leaves, 50, 4000));
   s.g.reach = clamp(s.g.reach, 20, 400);
   s.g.kill = clamp(s.g.kill, 2, 60);
@@ -173,6 +178,7 @@ export function applyPreset(cur: Settings, p: Preset): Settings {
     weight: cur.weight,
     gradient: cur.gradient,
     speed: cur.speed,
+    fx: cur.fx,
     seed: cur.seed,
     ...p.s,
     l: { ...DEFAULTS.l, ...(p.s.l ?? {}) },

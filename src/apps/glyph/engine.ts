@@ -5,6 +5,7 @@
 // frame only while animating. The swarm runs a tiny spring simulation.
 // ---------------------------------------------------------------------------
 import { getPalette } from '../../shared/palettes';
+import { fxPalette, makeRamp, rgbCss } from '../../shared/colour';
 import { isolines, type Path, type Pt } from '../../shared/plot';
 import { noise2, rng } from '../../shared/random';
 import { FONT_STACKS, type Settings } from './state';
@@ -81,6 +82,8 @@ export function createEngine(host: HTMLElement): GlyphEngine {
   let px = new Float32Array(0), py = new Float32Array(0), vx = new Float32Array(0), vy = new Float32Array(0);
   let tx = new Float32Array(0), ty = new Float32Array(0);
   let mouse: Pt | null = null;
+  /** seconds, for palette spin */
+  let fxTime = 0;
   let t0 = performance.now();
 
   const size = () => {
@@ -370,7 +373,7 @@ export function createEngine(host: HTMLElement): GlyphEngine {
 
   function paint(c: CanvasRenderingContext2D, w: number, h: number, transparent: boolean) {
     if (!s) return;
-    const pal = getPalette(s.pal);
+    const pal = fxPalette(getPalette(s.pal), s.fx, fxTime);
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, w, h);
     if (!transparent) { c.fillStyle = pal.bg; c.fillRect(0, 0, w, h); }
@@ -379,26 +382,36 @@ export function createEngine(host: HTMLElement): GlyphEngine {
     c.lineCap = 'round';
     c.lineJoin = 'round';
     const strokeShapes = s.mode !== 'swarm' && (s.shape === 'dash' || s.shape === 'cross');
+    // colour groups: ink and accent, or (ramp, spectrum) buckets along the frame
+    const ramp = s.fx.mode === 'palette' ? null : makeRamp(getPalette(s.pal), s.fx, fxTime);
+    const B = ramp ? 32 : 2;
+    const colours = ramp ? Array.from({ length: B }, (_, b) => rgbCss(ramp((b + 0.5) / B))) : [pal.ink, pal.accent];
+    const place = (x: number, y: number) => Math.min(B - 1, Math.max(0, Math.floor((x / WW * 0.75 + y / WH * 0.25) * B)));
     if (art.dots.length) {
-      for (const accent of [false, true]) {
+      const groups: Dot[][] = Array.from({ length: B }, () => []);
+      for (const d of art.dots) groups[ramp ? place(d.x, d.y) : d.accent ? 1 : 0].push(d);
+      groups.forEach((g, b) => {
+        if (!g.length) return;
         c.beginPath();
-        for (const d of art.dots) if (d.accent === accent) drawDot(c, d, s.line);
-        if (strokeShapes) { c.strokeStyle = accent ? pal.accent : pal.ink; c.lineWidth = Math.max(0.6, s.line); c.stroke(); }
-        else { c.fillStyle = accent ? pal.accent : pal.ink; c.fill(); }
-      }
+        for (const d of g) drawDot(c, d, s!.line);
+        if (strokeShapes) { c.strokeStyle = colours[b]; c.lineWidth = Math.max(0.6, s!.line); c.stroke(); }
+        else { c.fillStyle = colours[b]; c.fill(); }
+      });
     }
     if (art.paths.length) {
       c.lineWidth = s.line;
-      for (const accent of [false, true]) {
-        c.strokeStyle = accent ? pal.accent : pal.ink;
+      const groups: Path[][] = Array.from({ length: B }, () => []);
+      art.paths.forEach((p, i) => {
+        if (ramp) { const m = p[p.length >> 1]; groups[place(m[0], m[1])].push(p); }
+        else groups[hash(i, s!.seed) < s!.accent ? 1 : 0].push(p);
+      });
+      groups.forEach((g, b) => {
+        if (!g.length) return;
+        c.strokeStyle = colours[b];
         c.beginPath();
-        art.paths.forEach((p, i) => {
-          if ((hash(i, s!.seed) < s!.accent) !== accent) return;
-          c.moveTo(p[0][0], p[0][1]);
-          for (let q = 1; q < p.length; q++) c.lineTo(p[q][0], p[q][1]);
-        });
+        for (const p of g) { c.moveTo(p[0][0], p[0][1]); for (let q = 1; q < p.length; q++) c.lineTo(p[q][0], p[q][1]); }
         c.stroke();
-      }
+      });
     }
     c.setTransform(1, 0, 0, 1, 0, 0);
   }
@@ -427,6 +440,7 @@ export function createEngine(host: HTMLElement): GlyphEngine {
     const t = (now - t0) / 1000;
     if (s.mode === 'swarm') { stepSwarm(); art = swarmArt(); dirty = true; }
     else if (s.animate && s.speed > 0) { art = build(t); dirty = true; }
+    if (s.fx.spin) { fxTime = t; dirty = true; }
     if (!dirty) return;
     dirty = false;
     paint(ctx, canvas.width, canvas.height, false);

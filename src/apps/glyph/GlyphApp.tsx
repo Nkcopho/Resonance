@@ -9,11 +9,13 @@ import { createEngine, type GlyphEngine } from './engine';
 import { FONT_STACKS, PRESETS, applyPreset, sanitize, type Align, type Font, type Mode, type Settings, type Shape } from './state';
 import { ShellGroup, ShellItem, ToolShell } from '../../suite/ToolShell';
 import { ExportDialog, PaletteSwatches, clock } from '../../suite/ToolWidgets';
+import { ColourFxControls } from '../../suite/ColourFx';
 import { useToolCommands } from '../../suite/commands';
 import type { Command } from '../../ui/CommandPalette';
 import { Button, Panel, Segmented, Select, Slider, Switch } from '../../ui/components';
 import { IconDice, IconFilm, IconImage, IconPalette, IconPause, IconPlay, IconSliders, IconVector, IconPencil } from '../../ui/icons';
 import { PALETTES, getPalette } from '../../shared/palettes';
+import { fxPalette } from '../../shared/colour';
 import { useRoute } from '../../shared/router';
 import { toast } from '../../shared/toast';
 import { useHotkeys } from '../../shared/hotkeys';
@@ -129,7 +131,7 @@ export default function GlyphApp() {
     }
     // plotter SVG: lines as they are, dots as tiny pen shapes
     const a = e.art();
-    const pal = getPalette(cur.pal);
+    const pal = fxPalette(getPalette(cur.pal), cur.fx);
     const shapePaths = (accent: boolean): Path[] => a.dots.filter((d) => d.accent === accent && d.r > 0.4).map((d) => {
       if (a.shape === 'square') return [[d.x - d.r, d.y - d.r], [d.x + d.r, d.y - d.r], [d.x + d.r, d.y + d.r], [d.x - d.r, d.y + d.r], [d.x - d.r, d.y - d.r]];
       if (a.shape === 'dash' || a.shape === 'cross') { const dx = Math.cos(d.a) * d.r * 1.4, dy = Math.sin(d.a) * d.r * 1.4; return [[d.x - dx, d.y - dy], [d.x + dx, d.y + dy]]; }
@@ -275,8 +277,9 @@ export default function GlyphApp() {
             </Panel>
             <Panel title="Colour" icon={<IconPalette />}>
               <PaletteSwatches value={s.pal} onChange={(pal) => style({ pal })} />
+              <ColourFxControls value={s.fx} pal={s.pal} onChange={(fx) => style({ fx })} hint={s.fx.mode === 'palette' ? undefined : 'Colour runs across the frame, left to right. Screen, PNG and video: the plotter SVG keeps two pens.'} />
               <Slider label="Line" value={s.line} min={0.2} max={12} step={0.1} onChange={(v) => style({ line: v })} />
-              <Slider label="Accent" value={s.accent} min={0} max={1} step={0.01} onChange={(v) => style({ accent: v })} format={(v) => `${Math.round(v * 100)}%`} hint="Share of dots or lines in the accent colour (a second pen in the plotter SVG)." />
+              {s.fx.mode === 'palette' ? <Slider label="Accent" value={s.accent} min={0} max={1} step={0.01} onChange={(v) => style({ accent: v })} format={(v) => `${Math.round(v * 100)}%`} hint="Share of dots or lines in the accent colour (a second pen in the plotter SVG)." /> : null}
             </Panel>
           </>
         ),

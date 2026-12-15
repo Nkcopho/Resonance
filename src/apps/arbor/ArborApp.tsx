@@ -10,11 +10,13 @@ import { createEngine, type ArborEngine, type ArborInfo } from './engine';
 import { PRESETS, applyPreset, sanitize, type Blossom, type Crown, type Grow, type LSys, type Mode, type Settings } from './state';
 import { ShellGroup, ShellItem, ToolShell } from '../../suite/ToolShell';
 import { ExportDialog, PaletteSwatches } from '../../suite/ToolWidgets';
+import { ColourFxControls } from '../../suite/ColourFx';
 import { useToolCommands } from '../../suite/commands';
 import type { Command } from '../../ui/CommandPalette';
 import { Button, Panel, Segmented, Select, Slider, Switch } from '../../ui/components';
 import { IconDice, IconImage, IconPalette, IconPlay, IconSliders, IconVector, IconCode, IconLayers } from '../../ui/icons';
 import { PALETTES, getPalette } from '../../shared/palettes';
+import { fxPalette } from '../../shared/colour';
 import { useRoute } from '../../shared/router';
 import { toast } from '../../shared/toast';
 import { useHotkeys } from '../../shared/hotkeys';
@@ -115,7 +117,7 @@ export default function ArborApp() {
     }
     const pp = getPaper(paper);
     const W = landscape ? pp.h : pp.w, H = landscape ? pp.w : pp.h;
-    const pal = getPalette(cur.pal);
+    const pal = fxPalette(getPalette(cur.pal), cur.fx);
     const paths = optimize(fitPaths(e.paths(), W, H, margin), { simplify: 0.02, join: 0.05, minLength: 0, order: true });
     const svg = toSvg({ width: W, height: H, unit: 'mm', strokeWidth: 0.4, background: null, layers: [{ name: 'branches', color: pal.ink, paths }], title: `${presetName}, Resonance` });
     if (await saveFile(new Blob([svg], { type: 'image/svg+xml' }), stampName(name, 'svg'))) toast(`Plotter SVG saved (${pp.name}${landscape ? ' landscape' : ''})`, 'success');
@@ -246,9 +248,10 @@ export default function ArborApp() {
             {grammar}
             <Panel title="Look" icon={<IconPalette />}>
               <PaletteSwatches value={s.pal} onChange={(pal) => style({ pal })} />
+              <ColourFxControls value={s.fx} pal={s.pal} onChange={(fx) => style({ fx })} hint={s.fx.mode === 'palette' ? undefined : 'Colour runs from trunk to twigs. Screen and PNG only: the plotter SVG is one pen.'} />
               <Slider label="Weight" value={s.weight} min={0.2} max={8} step={0.05} onChange={(v) => style({ weight: v })} />
               <Slider label="Taper" value={s.taper} min={0} max={1} step={0.01} onChange={(v) => style({ taper: v })} hint="Thick trunk, thin twigs. Screen and PNG only." />
-              <Slider label="Ink to accent" value={s.gradient} min={0} max={1} step={0.01} onChange={(v) => style({ gradient: v })} />
+              {s.fx.mode === 'palette' ? <Slider label="Ink to accent" value={s.gradient} min={0} max={1} step={0.01} onChange={(v) => style({ gradient: v })} /> : null}
               <Slider label="Blossom" value={s.blossom} min={0} max={1} step={0.01} onChange={(v) => style({ blossom: v })} hint="Accent shapes on the branch tips." />
               {s.blossom > 0 ? (
                 <>

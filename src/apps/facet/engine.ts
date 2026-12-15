@@ -6,6 +6,7 @@
 // ---------------------------------------------------------------------------
 import { Delaunay } from 'd3-delaunay';
 import { getPalette } from '../../shared/palettes';
+import { fxPalette, makeRamp, type Ramp } from '../../shared/colour';
 import { fbm2, noise2, rng } from '../../shared/random';
 import { darkness } from '../../shared/image';
 import type { Path, Pt } from '../../shared/plot';
@@ -46,6 +47,9 @@ export function createEngine(host: HTMLElement): FacetEngine {
   let cellColours: string[] = [];
   let colourKey = '';
   let raf = 0, dirty = true;
+  /** seconds, for palette spin */
+  let fxTime = 0;
+  let fxRamp: Ramp | null = null;
   let lastAspect = 0;
 
   const size = () => {
@@ -223,6 +227,12 @@ export function createEngine(host: HTMLElement): FacetEngine {
       const k = (iy * img.width + ix) * 4;
       return [img.data[k], img.data[k + 1], img.data[k + 2]];
     }
+    if (fxRamp) {
+      // ramp or spectrum: the colour field picks a place on the ramp
+      // fbm sits mostly in −0.5..0.5: stretch it so cells reach the whole ramp
+      const v = fieldFn((x / WW) * s!.field, (y / WW) * s!.field) * 1.6 + 0.5;
+      return fxRamp(v).map((c) => c * 255);
+    }
     const h = ((Math.sin(i * 12.9898 + s!.seed * 0.001) * 43758.5453) % 1 + 1) % 1;
     if (h < s!.accent * (smooth ? 0.25 : 1)) return accent;
     const v = Math.min(0.999, Math.max(0, (fieldFn((x / WW) * s!.field, (y / WW) * s!.field) + 1) / 2 * 1.15 - 0.075));
@@ -236,10 +246,11 @@ export function createEngine(host: HTMLElement): FacetEngine {
 
   function colours() {
     if (!s || !del) return;
-    const key = `${s.pal}|${s.colour}|${s.field}|${s.accent}|${s.seed}|${img ? 1 : 0}|${s.look}|${s.shade}`;
+    const key = `${s.pal}|${s.colour}|${s.field}|${s.accent}|${s.seed}|${img ? 1 : 0}|${s.look}|${s.shade}|${JSON.stringify(s.fx)}|${s.fx.spin ? fxTime : 0}`;
     if (key === colourKey) return;
     colourKey = key;
-    const pal = getPalette(s.pal);
+    fxRamp = s.fx.mode === 'palette' ? null : makeRamp(getPalette(s.pal), s.fx, fxTime);
+    const pal = fxPalette(getPalette(s.pal), s.fx, fxTime);
     const ink = hex(pal.ink), bg = hex(pal.bg), acc = hex(pal.accent);
     const ramp = [ink, mixRgb(ink, bg, 0.22), mixRgb(ink, bg, 0.45), mixRgb(ink, acc, 0.35), mixRgb(ink, bg, 0.68), mixRgb(acc, bg, 0.55)];
     const f = fbm2(s.seed + 7, 4);
@@ -317,7 +328,7 @@ export function createEngine(host: HTMLElement): FacetEngine {
 
   function paint(c: CanvasRenderingContext2D, w: number, h: number) {
     if (!s || !del) return;
-    const pal = getPalette(s.pal);
+    const pal = fxPalette(getPalette(s.pal), s.fx, fxTime);
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.fillStyle = pal.bg;
     c.fillRect(0, 0, w, h);
@@ -419,6 +430,7 @@ export function createEngine(host: HTMLElement): FacetEngine {
     size();
     if (!s) return;
     if (FRAME_RATIO[s.frame] === null && !img && Math.abs(aspect() - lastAspect) > 0.02) { scatter(); dirty = true; }
+    if (s.fx.spin) { fxTime = now / 1000; colourKey = ''; dirty = true; }
     if (relaxLeft > 0) { lloyd(); relaxLeft--; pass++; dirty = true; }
     else if (s.drift > 0) { drift(now / 1000); dirty = true; }
     if (!dirty) return;
@@ -487,7 +499,7 @@ export function createEngine(host: HTMLElement): FacetEngine {
     if (!s || !del) return '';
     finish();
     colours();
-    const pal = getPalette(s.pal);
+    const pal = fxPalette(getPalette(s.pal), s.fx, fxTime);
     const r2 = (v: number) => Math.round(v * 100) / 100;
     const poly = (p: ArrayLike<number[]>, len: number) => Array.from({ length: len }, (_, i) => `${r2(p[i][0])},${r2(p[i][1])}`).join(' ');
     const body: string[] = [];

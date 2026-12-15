@@ -3,14 +3,15 @@
 // runs them top to bottom. Parameters are plain numbers, strings and
 // booleans so a whole stack fits in a share link.
 // ---------------------------------------------------------------------------
-import { getPalette } from '../../shared/palettes';
+import type { Palette } from '../../shared/palettes';
+import type { Ramp } from '../../shared/colour';
 import { rng } from '../../shared/random';
 
 export type Val = number | string | boolean;
 export type Params = Record<string, Val>;
 
 export interface Img { d: Uint8ClampedArray<ArrayBuffer>; w: number; h: number }
-export interface Ctx { pal: string; seed: number; tick: number; /** preview pixels per export pixel: keeps sizes consistent */ scale: number }
+export interface Ctx { /** the palette after colour effects */ palette: Palette; /** set in ramp and spectrum modes */ ramp: Ramp | null; seed: number; tick: number; /** preview pixels per export pixel: keeps sizes consistent */ scale: number }
 
 type Param =
   | { key: string; label: string; type: 'range'; min: number; max: number; step: number; hint?: string; fmt?: (v: number) => string }
@@ -241,7 +242,7 @@ const dither: EffectDef = {
   ],
   defaults: { method: 'atkinson', colours: 'pal3', scale: 2 },
   apply(img, p, c) {
-    const pal = getPalette(c.pal);
+    const pal = c.palette;
     const inks = p.colours === 'rgb'
       ? [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [k & 1 ? 255 : 0, k & 2 ? 255 : 0, k & 4 ? 255 : 0])
       : p.colours === 'pal2' ? [hexRgb(pal.bg), hexRgb(pal.ink)] : [hexRgb(pal.bg), hexRgb(pal.ink), hexRgb(pal.accent)];
@@ -304,7 +305,7 @@ const halftone: EffectDef = {
   defaults: { cell: 8, angle: 45, shape: 'dot', colour: 'ink' },
   apply(img, p, c) {
     const { d, w, h } = img;
-    const pal = getPalette(c.pal);
+    const pal = c.palette;
     const bg = hexRgb(pal.bg), ink = hexRgb(pal.ink);
     const cell = Math.max(2, n(p, 'cell') * c.scale), a = (n(p, 'angle') * Math.PI) / 180;
     const ca = Math.cos(a), sa = Math.sin(a);
@@ -448,7 +449,7 @@ const vignette: EffectDef = {
   defaults: { amount: 0.6, size: 0.35, colour: 'black' },
   apply(img, p, c) {
     const { d, w, h } = img;
-    const pal = getPalette(c.pal);
+    const pal = c.palette;
     const to = p.colour === 'bg' ? hexRgb(pal.bg) : p.colour === 'ink' ? hexRgb(pal.ink) : [0, 0, 0];
     const a = n(p, 'amount'), inner = n(p, 'size');
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -494,7 +495,7 @@ const edges: EffectDef = {
   defaults: { strength: 2, style: 'ink' },
   apply(img, p, c) {
     const { d, w, h } = img;
-    const pal = getPalette(c.pal);
+    const pal = c.palette;
     const bg = hexRgb(pal.bg), ink = hexRgb(pal.ink);
     const L = new Float32Array(w * h);
     for (let i = 0; i < w * h; i++) L[i] = lum(d, i * 4);
@@ -523,15 +524,17 @@ const gradmap: EffectDef = {
   defaults: { order: 'iba', balance: 0.5 },
   apply(img, p, c) {
     const d = img.d;
-    const pal = getPalette(c.pal);
+    const pal = c.palette;
     const ink = hexRgb(pal.ink), bg = hexRgb(pal.bg), acc = hexRgb(pal.accent);
     const stops = p.order === 'ib' ? [ink, bg] : p.order === 'abi' ? [acc, bg, ink] : [ink, acc, bg];
     const mid = n(p, 'balance');
+    const ramp = c.ramp;
     // a 256-entry lookup table
     const lut = new Uint8ClampedArray(256 * 3);
     for (let v = 0; v < 256; v++) {
       let t = v / 255;
       t = t < mid ? (t / mid) * 0.5 : 0.5 + ((t - mid) / (1 - mid)) * 0.5;
+      if (ramp) { const q = ramp(p.order === 'abi' ? 1 - t : t); for (let j = 0; j < 3; j++) lut[v * 3 + j] = q[j] * 255; continue; }
       const f = t * (stops.length - 1), k = Math.min(stops.length - 2, Math.floor(f)), u = f - k;
       for (let j = 0; j < 3; j++) lut[v * 3 + j] = stops[k][j] + (stops[k + 1][j] - stops[k][j]) * u;
     }

@@ -4,6 +4,7 @@
 // cells, their Delaunay triangles, or as dots.
 // ---------------------------------------------------------------------------
 import { clamp, mergeKnown } from '../../shared/share';
+import { FX_DEFAULT, sanitizeFx, type ColourFx } from '../../shared/colour';
 
 export type Layout = 'random' | 'poisson' | 'grid' | 'hex' | 'spiral' | 'cluster';
 export type Look = 'mosaic' | 'glass' | 'cells' | 'lowpoly' | 'mesh' | 'stipple';
@@ -38,6 +39,8 @@ export interface Settings {
   shade: number;
   /** draw the seed points */
   points: boolean;
+  /** shared colour effects */
+  fx: ColourFx;
   /** points wander and the cells follow (screen only) */
   drift: number;
   frame: Frame;
@@ -63,6 +66,7 @@ export const DEFAULTS: Settings = {
   round: 0,
   shade: 0,
   points: false,
+  fx: FX_DEFAULT,
   drift: 0,
   frame: 'fit',
   seed: 1215,
@@ -111,11 +115,12 @@ export function sanitize(v: unknown): Settings {
   s.dotVar = clamp(s.dotVar, 0, 1);
   s.round = clamp(s.round, 0, 1);
   s.shade = clamp(s.shade, 0, 1);
+  s.fx = sanitizeFx(s.fx);
   return s;
 }
 
 export function applyPreset(cur: Settings, p: Preset): Settings {
-  return sanitize({ ...DEFAULTS, pal: cur.pal, seed: cur.seed, frame: cur.frame, colour: cur.colour, ...p.s, preset: p.id });
+  return sanitize({ ...DEFAULTS, pal: cur.pal, seed: cur.seed, frame: cur.frame, colour: cur.colour, fx: cur.fx, ...p.s, preset: p.id });
 }
 
 export const FRAME_RATIO: Record<Frame, number | null> = { fit: null, '1:1': 1, '4:5': 4 / 5, '3:2': 3 / 2, '16:9': 16 / 9, a4: 1 / Math.SQRT2 };

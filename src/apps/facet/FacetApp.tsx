@@ -10,11 +10,13 @@ import { createEngine, type FacetEngine } from './engine';
 import { PRESETS, applyPreset, sanitize, type DotShape, type Frame, type Layout, type Look, type Settings } from './state';
 import { ShellGroup, ShellItem, ToolShell } from '../../suite/ToolShell';
 import { ExportDialog, PaletteSwatches } from '../../suite/ToolWidgets';
+import { ColourFxControls } from '../../suite/ColourFx';
 import { useToolCommands } from '../../suite/commands';
 import type { Command } from '../../ui/CommandPalette';
 import { Button, Panel, Segmented, Select, Slider, Switch } from '../../ui/components';
 import { IconClose, IconDice, IconImage, IconPalette, IconReset, IconSliders, IconUpload, IconVector, IconLayers } from '../../ui/icons';
 import { PALETTES, getPalette } from '../../shared/palettes';
+import { fxPalette } from '../../shared/colour';
 import { useRoute } from '../../shared/router';
 import { toast } from '../../shared/toast';
 import { useHotkeys } from '../../shared/hotkeys';
@@ -132,7 +134,7 @@ export default function FacetApp() {
     const { w: ww, h: wh } = e.info();
     const land = ww > wh;
     const W = land ? pp.h : pp.w, H = land ? pp.w : pp.h;
-    const pal = getPalette(cur.pal);
+    const pal = fxPalette(getPalette(cur.pal), cur.fx);
     const paths = optimize(fitPaths(e.plotPaths(), W, H, margin), { simplify: 0, join: 0.05, minLength: 0, order: true });
     const svg = toSvg({ width: W, height: H, unit: 'mm', strokeWidth: 0.35, background: null, layers: [{ name: cur.look === 'stipple' ? 'dots' : 'edges', color: pal.ink, paths }], title: `${presetName}, Resonance` });
     if (await saveFile(new Blob([svg], { type: 'image/svg+xml' }), stampName(`${name}_plot`, 'svg'))) toast(`Plotter SVG saved (${pp.name}${land ? ' landscape' : ''})`, 'success');
@@ -230,10 +232,11 @@ export default function FacetApp() {
             </Panel>
             <Panel title="Look" icon={<IconPalette />}>
               <PaletteSwatches value={s.pal} onChange={(pal) => style({ pal })} />
+              <ColourFxControls value={s.fx} pal={s.pal} onChange={(fx) => style({ fx })} hint={s.fx.mode === 'palette' ? undefined : 'The colour field picks each cell\'s place on the ramp (mosaic, glass and low poly). Lines and dots use the turned palette.'} />
               {s.colour === 'palette' && s.look !== 'cells' && s.look !== 'mesh' && s.look !== 'stipple' ? (
                 <>
                   <Slider label="Colour field" value={s.field} min={0.2} max={12} step={0.1} onChange={(v) => style({ field: v })} hint="Scale of the noise that spreads the palette across the cells." />
-                  <Slider label="Accent cells" value={s.accent} min={0} max={1} step={0.01} onChange={(v) => style({ accent: v })} format={(v) => `${Math.round(v * 100)}%`} />
+                  {s.fx.mode === 'palette' ? <Slider label="Accent cells" value={s.accent} min={0} max={1} step={0.01} onChange={(v) => style({ accent: v })} format={(v) => `${Math.round(v * 100)}%`} /> : null}
                 </>
               ) : null}
               {s.look === 'mosaic' ? <Slider label="Gap" value={s.gap} min={0} max={20} step={0.1} onChange={(v) => style({ gap: v })} /> : null}

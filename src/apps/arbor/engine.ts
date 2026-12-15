@@ -5,6 +5,7 @@
 // ---------------------------------------------------------------------------
 import type { Path, Pt } from '../../shared/plot';
 import { getPalette } from '../../shared/palettes';
+import { fxPalette, makeRamp, rgbCss } from '../../shared/colour';
 import { expand, replicate, turtle, type Blossom, type Drawing, type Expanded, type Settings } from './state';
 import { createTree, type Tree } from './colonize';
 import { rng } from '../../shared/random';
@@ -76,6 +77,8 @@ export function createEngine(host: HTMLElement): ArborEngine {
   const GROW_MS = 2200;
   let raf = 0;
   let dirty = true;
+  /** seconds, for palette spin; exports use the moment you press export */
+  let fxTime = 0;
 
   const size = () => {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -86,7 +89,8 @@ export function createEngine(host: HTMLElement): ArborEngine {
 
   function paintL(c: CanvasRenderingContext2D, d: Drawing, w: number, h: number, scale: number, prog: number) {
     const st = s!;
-    const pal = getPalette(st.pal);
+    const pal = fxPalette(getPalette(st.pal), st.fx, fxTime);
+    const ramp = st.fx.mode === 'palette' ? null : makeRamp(getPalette(st.pal), st.fx, fxTime);
     const { k, ox, oy } = fit(box, w, h, Math.min(w, h) * 0.07);
     const limit = Math.floor(d.n * prog);
     const levels = Math.max(1, d.levels);
@@ -96,7 +100,7 @@ export function createEngine(host: HTMLElement): ArborEngine {
     for (let lv = 0; lv <= d.levels; lv++) {
       const f = Math.pow(1 - 0.55 * st.taper, lv);
       c.lineWidth = Math.max(0.35, st.weight * scale * f * (1 + st.taper * 2.5));
-      c.strokeStyle = st.gradient ? mix(pal.ink, pal.accent, (lv / levels) * st.gradient) : pal.ink;
+      c.strokeStyle = ramp ? rgbCss(ramp(lv / (levels + 1))) : st.gradient ? mix(pal.ink, pal.accent, (lv / levels) * st.gradient) : pal.ink;
       c.beginPath();
       let lx = NaN, ly = NaN;
       for (let i = 0; i < limit; i++) {
@@ -125,7 +129,8 @@ export function createEngine(host: HTMLElement): ArborEngine {
 
   function paintTree(c: CanvasRenderingContext2D, t: Tree, w: number, h: number, scale: number, time: number) {
     const st = s!;
-    const pal = getPalette(st.pal);
+    const pal = fxPalette(getPalette(st.pal), st.fx, fxTime);
+    const ramp = st.fx.mode === 'palette' ? null : makeRamp(getPalette(st.pal), st.fx, fxTime);
     const { k, ox, oy } = fit(WORLD, w, h, Math.min(w, h) * 0.04);
     const thick = t.thick();
     const n = t.n;
@@ -140,7 +145,7 @@ export function createEngine(host: HTMLElement): ArborEngine {
       const lo = b / B, hi = (b + 1) / B;
       const mid = (lo + hi) / 2;
       c.lineWidth = Math.max(0.35, st.weight * scale * (0.7 + st.taper * mid * 16) * (k * 1.6));
-      c.strokeStyle = st.gradient ? mix(pal.accent, pal.ink, 1 - (1 - mid) * st.gradient) : pal.ink;
+      c.strokeStyle = ramp ? rgbCss(ramp(1 - mid)) : st.gradient ? mix(pal.accent, pal.ink, 1 - (1 - mid) * st.gradient) : pal.ink;
       c.beginPath();
       for (let i = 0; i < n; i++) {
         const p = t.parent[i];
@@ -167,7 +172,7 @@ export function createEngine(host: HTMLElement): ArborEngine {
 
   function paint(c: CanvasRenderingContext2D, w: number, h: number, scale: number, prog: number, transparent: boolean, time: number) {
     if (!s) return;
-    const pal = getPalette(s.pal);
+    const pal = fxPalette(getPalette(s.pal), s.fx, fxTime);
     c.clearRect(0, 0, w, h);
     if (!transparent) { c.fillStyle = pal.bg; c.fillRect(0, 0, w, h); }
     if (s.mode === 'grow') { if (tree) paintTree(c, tree, w, h, scale, time); return; }
@@ -183,6 +188,7 @@ export function createEngine(host: HTMLElement): ArborEngine {
     if (s.mode === 'grow' && tree && !tree.done) { tree.step(Math.min(40, 10 * s.speed)); dirty = true; }
     if (s.mode === 'lsystem' && progress < 1) { progress = Math.min(1, ((now - growFrom) * s.speed) / GROW_MS); dirty = true; }
     if (s.sway > 0) dirty = true;
+    if (s.fx.spin) { fxTime = now / 1000; dirty = true; }
     if (!dirty) return;
     dirty = false;
     paint(ctx, canvas.width, canvas.height, dpr, progress, false, s.sway > 0 ? now / 1000 : 0);
