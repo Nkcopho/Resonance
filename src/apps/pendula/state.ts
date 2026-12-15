@@ -6,6 +6,7 @@
 // pendulum swings the paper in a circle; Waves stacks sine-displaced lines.
 // ---------------------------------------------------------------------------
 import { clamp, mergeKnown } from '../../shared/share';
+import { FX_DEFAULT, sanitizeFx, type ColourFx } from '../../shared/colour';
 import type { Path, Pt } from '../../shared/plot';
 
 export type Mode = 'lissajous' | 'harmonograph' | 'rotary' | 'waves';
@@ -41,6 +42,8 @@ export interface Settings {
   gradient: number;
   /** ink thins out along the line, like a pen running dry */
   fade: number;
+  /** shared colour effects */
+  fx: ColourFx;
   preset: string;
 }
 
@@ -60,6 +63,7 @@ export const DEFAULTS: Settings = {
   alpha: 0.85,
   gradient: 0.35,
   fade: 0,
+  fx: FX_DEFAULT,
   preset: 'classic',
 };
 
@@ -99,6 +103,7 @@ export function sanitize(v: unknown): Settings {
   s.alpha = clamp(s.alpha, 0.05, 1);
   s.gradient = clamp(s.gradient, 0, 1);
   s.fade = clamp(s.fade, 0, 1);
+  s.fx = sanitizeFx(s.fx);
   const f = s.form;
   f.rotate = clamp(f.rotate, -180, 180);
   f.stretch = clamp(f.stretch, 0.2, 5);

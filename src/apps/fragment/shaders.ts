@@ -16,6 +16,12 @@ uniform vec4 uMouse;
 uniform int uFrame;
 uniform vec4 uAudio;
 uniform vec3 uBg, uInk, uAccent;
+// colour effects: fxRamp(t) walks the palette ramp (0..1 wraps); fxInk(t) is
+// fxRamp(t) when Colour is set to Ramp or Spectrum, plain uInk otherwise
+uniform vec3 uRamp[16];
+uniform float uFxOn;
+vec3 fxRamp(float t) { t = fract(t) * 16.0; int i = int(floor(t)); return mix(uRamp[i], uRamp[(i + 1) % 16], fract(t)); }
+vec3 fxInk(float t) { return uFxOn > 0.5 ? fxRamp(t) : uInk; }
 #define iResolution vec3(uResolution, 1.0)
 #define iTime uTime
 #define iMouse uMouse
@@ -108,7 +114,7 @@ void main() {
   float w = fwidth(d * uRings) * 1.2;
   float line = smoothstep(0.5 - w - 0.06, 0.5 - 0.06, r) - smoothstep(0.5 + 0.06, 0.5 + w + 0.06, r);
   float hot = step(0.93, fract(floor(d * uRings) * 0.618)) * uHot;
-  outColor = vec4(mix(uBg, mix(uInk, uAccent, hot), line), 1.0);
+  outColor = vec4(mix(uBg, mix(fxInk(d * 0.8 - t * 0.1), uAccent, hot), line), 1.0);
 }
 `,
   },
@@ -128,7 +134,7 @@ void main() {
   vec2 r = vec2(fbm(p + uWarp * q + vec2(1.7, 9.2)), fbm(p + uWarp * q + vec2(8.3, 2.8) + t));
   float f = fbm(p + uWarp * r);
   f = clamp((f - 0.5) * uContrast + 0.5, 0.0, 1.0);
-  vec3 col = mix(uBg, uInk, f);
+  vec3 col = mix(uBg, fxInk(length(r) * 0.8), f);
   col = mix(col, uAccent, smoothstep(0.55, 0.9, length(q)) * 0.7);
   outColor = vec4(col, 1.0);
 }
@@ -200,7 +206,7 @@ void main() {
   float a = grating(p);
   float b = grating(rot(uAngle + sin(uTime * 0.1) * 0.02) * p * 1.01);
   float ink = max(a, b);
-  outColor = vec4(mix(uBg, mix(uInk, uAccent, a * b), ink), 1.0);
+  outColor = vec4(mix(uBg, mix(fxInk(length(p)), uAccent, a * b), ink), 1.0);
 }
 `,
   },
@@ -225,7 +231,7 @@ void main() {
   float dash = step(0.5, fract(ang * 2.0 / 3.14159 + uTime * uFlow * (h < 0.5 ? 1.0 : -1.0)));
   float w = fwidth(d);
   float line = 1.0 - smoothstep(uWidth - w, uWidth + w, d);
-  vec3 col = mix(uBg, mix(uInk, uAccent, dash * step(0.85, hash(id + 3.0))), line);
+  vec3 col = mix(uBg, mix(fxInk(hash(id + 7.0)), uAccent, dash * step(0.85, hash(id + 3.0))), line);
   outColor = vec4(col, 1.0);
 }
 `,

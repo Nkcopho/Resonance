@@ -5,6 +5,7 @@
 // ---------------------------------------------------------------------------
 import { fitPaths, type Path } from '../../shared/plot';
 import { getPalette } from '../../shared/palettes';
+import { fxPalette, makeRamp, rgbCss } from '../../shared/colour';
 import { trace, type Settings } from './state';
 
 export interface PendulaEngine {
@@ -24,8 +25,9 @@ const mix = (a: string, b: string, t: number) => {
   return `rgb(${c[0]},${c[1]},${c[2]})`;
 };
 
-function paint(ctx: CanvasRenderingContext2D, paths: Path[], s: Settings, w: number, h: number, scale: number, progress: number, transparent: boolean) {
-  const pal = getPalette(s.pal);
+function paint(ctx: CanvasRenderingContext2D, paths: Path[], s: Settings, w: number, h: number, scale: number, progress: number, transparent: boolean, time = 0) {
+  const pal = fxPalette(getPalette(s.pal), s.fx, time);
+  const ramp = s.fx.mode === 'palette' ? null : makeRamp(getPalette(s.pal), s.fx, time);
   ctx.clearRect(0, 0, w, h);
   if (!transparent) { ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, w, h); }
   const margin = Math.min(w, h) * 0.08;
@@ -46,7 +48,7 @@ function paint(ctx: CanvasRenderingContext2D, paths: Path[], s: Settings, w: num
     for (let i = 0; i < p.length - 1 && done + i < limit; i += per - 1) {
       const end = Math.min(p.length, i + per, limit - done + 1);
       const t = single ? i / p.length : pi / Math.max(1, fitted.length - 1);
-      ctx.strokeStyle = s.gradient > 0 ? mix(pal.ink, pal.accent, t * s.gradient) : pal.ink;
+      ctx.strokeStyle = ramp ? rgbCss(ramp(t)) : s.gradient > 0 ? mix(pal.ink, pal.accent, t * s.gradient) : pal.ink;
       if (s.fade > 0) ctx.globalAlpha = s.alpha * (1 - s.fade * (single ? i / p.length : t) * 0.95);
       ctx.beginPath();
       ctx.moveTo(p[i][0], p[i][1]);
@@ -97,9 +99,11 @@ export function createEngine(host: HTMLElement): PendulaEngine {
       if (progress >= 1) swingMs = 0;
       dirty = true;
     }
-    if (!dirty || !s) return;
+    if (!s) return;
+    // palette spin keeps the colours moving, so redraw every frame while it runs
+    if (!dirty && !s.fx.spin) return;
     dirty = false;
-    paint(ctx, paths, s, canvas.width, canvas.height, dpr, progress, false);
+    paint(ctx, paths, s, canvas.width, canvas.height, dpr, progress, false, now / 1000);
   };
   raf = requestAnimationFrame(frame);
 
@@ -118,7 +122,7 @@ export function createEngine(host: HTMLElement): PendulaEngine {
     renderAt(w, h, transparent) {
       const c = document.createElement('canvas');
       c.width = w; c.height = h;
-      if (s) paint(c.getContext('2d')!, paths, s, w, h, w / Math.max(1, canvas.clientWidth), 1, transparent);
+      if (s) paint(c.getContext('2d')!, paths, s, w, h, w / Math.max(1, canvas.clientWidth), 1, transparent, performance.now() / 1000);
       return c;
     },
     destroy() { cancelAnimationFrame(raf); canvas.remove(); },

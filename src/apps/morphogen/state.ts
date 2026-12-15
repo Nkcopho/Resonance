@@ -3,6 +3,7 @@
 // links carry and the gallery stores.
 // ---------------------------------------------------------------------------
 import { clamp, mergeKnown } from '../../shared/share';
+import { FX_DEFAULT, sanitizeFx, type ColourFx } from '../../shared/colour';
 
 export type SeedKind = 'spots' | 'centre' | 'ring' | 'noise' | 'stripes';
 export type Look = 'smooth' | 'contour' | 'relief';
@@ -61,6 +62,8 @@ export interface Settings {
   /** relief light direction (degrees) and height */
   light: number;
   depth: number;
+  /** shared colour effects */
+  fx: ColourFx;
   brush: number;
 }
 
@@ -88,6 +91,7 @@ export const DEFAULTS: Settings = {
   soft: 0.12,
   light: 130,
   depth: 9,
+  fx: FX_DEFAULT,
   brush: 18,
 };
 
@@ -114,6 +118,7 @@ export function sanitize(v: unknown): Settings {
   s.soft = clamp(s.soft, 0.01, 0.3);
   s.light = clamp(s.light, 0, 360);
   s.depth = clamp(s.depth, 1, 30);
+  s.fx = sanitizeFx(s.fx);
   if (!SEEDS.includes(s.seedKind)) s.seedKind = 'spots';
   if (!LOOKS.includes(s.look)) s.look = 'smooth';
   if (!PRESETS.some((p) => p.id === s.preset)) s.preset = 'custom';

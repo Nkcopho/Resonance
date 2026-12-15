@@ -8,6 +8,7 @@
 // ---------------------------------------------------------------------------
 import { createGL, createTarget, deleteTarget, fitCanvas, hexToRgb, mustCompile, renderToCanvas, type GL, type Target } from '../../shared/gl';
 import { getPalette } from '../../shared/palettes';
+import { fxPalette, makeRamp, rampStops, RAMP_GLSL } from '../../shared/colour';
 import { PRESETS, type Look, type SeedKind, type Settings } from './state';
 
 const HEAD = `#version 300 es
@@ -90,16 +91,19 @@ const COPY = HEAD + `
 uniform sampler2D uState;
 void main() { o = texture(uState, vUv); }`;
 
-const RENDER = HEAD + `
+const RENDER = HEAD + RAMP_GLSL + `
 uniform sampler2D uState;
+uniform float uFxOn;
 uniform vec2 uTexel;
-uniform vec3 uBg, uInk, uAcc;
+uniform vec3 uBg, uInkP, uAcc;
 uniform float uLevel, uAccent, uSoft, uDepth;
 uniform vec2 uLight;
 uniform int uLook;
 float V(vec2 uv) { return texture(uState, uv).g; }
 void main() {
   float v = V(vUv);
+  // with colour effects on, the ink follows the ramp by concentration
+  vec3 uInk = uFxOn > 0.5 ? ramp(v * 2.2) : uInkP;
   vec3 col;
   if (uLook == 1) {
     float w = max(fwidth(v), 1e-4) * 1.1;
@@ -274,7 +278,8 @@ export function createEngine(host: HTMLElement, opts: { onTick?: () => void } = 
 
   const draw = (fb: WebGLFramebuffer | null, w: number, h: number) => {
     if (!a || !s) return;
-    const pal = getPalette(s.pal);
+    const time = performance.now() / 1000;
+    const pal = fxPalette(getPalette(s.pal), s.fx, time);
     const [bg, ink] = s.invert ? [pal.ink, pal.bg] : [pal.bg, pal.ink];
     gl.useProgram(P.render);
     gl.activeTexture(gl.TEXTURE0);
@@ -282,7 +287,10 @@ export function createEngine(host: HTMLElement, opts: { onTick?: () => void } = 
     gl.uniform1i(U(P.render, 'uState'), 0);
     gl.uniform2f(U(P.render, 'uTexel'), 1 / a.w, 1 / a.h);
     gl.uniform3fv(U(P.render, 'uBg'), hexToRgb(bg));
-    gl.uniform3fv(U(P.render, 'uInk'), hexToRgb(ink));
+    gl.uniform3fv(U(P.render, 'uInkP'), hexToRgb(ink));
+    const fxOn = s.fx.mode !== 'palette';
+    gl.uniform1f(U(P.render, 'uFxOn'), fxOn ? 1 : 0);
+    if (fxOn) gl.uniform3fv(U(P.render, 'uRamp'), rampStops(makeRamp(getPalette(s.pal), s.fx, time)));
     gl.uniform3fv(U(P.render, 'uAcc'), hexToRgb(pal.accent));
     gl.uniform1f(U(P.render, 'uLevel'), s.level);
     gl.uniform1f(U(P.render, 'uAccent'), s.accent);

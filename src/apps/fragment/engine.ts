@@ -4,7 +4,8 @@
 // errors. Built-in uniforms: time, resolution, mouse, frame, audio, palette.
 // ---------------------------------------------------------------------------
 import { compileProgram, createGL, fitCanvas, hexToRgb, renderToCanvas, FULLSCREEN_VS, type CompileError } from '../../shared/gl';
-import { getPalette } from '../../shared/palettes';
+import { getPalette, type Palette } from '../../shared/palettes';
+import { FX_DEFAULT, fxPalette, makeRamp, rampStops, type ColourFx } from '../../shared/colour';
 import { audioBus } from '../../shared/audio';
 import { PRELUDE_LINES, assemble } from './shaders';
 
@@ -16,6 +17,7 @@ export interface FragmentEngine {
   /** time runs at this rate; loop > 0 wraps it every loop seconds */
   setClock(speed: number, loop: number): void;
   setPalette(id: string): void;
+  setColourFx(fx: ColourFx): void;
   setPlaying(on: boolean): void;
   setScale(s: number): void;
   restart(): void;
@@ -36,7 +38,8 @@ export function createEngine(host: HTMLElement): FragmentEngine {
   let uniforms: Record<string, number> = {};
   let colors: Record<string, string> = {};
   let speed = 1, loop = 0;
-  let pal = getPalette('paper');
+  let base: Palette = getPalette('paper');
+  let fx: ColourFx = FX_DEFAULT;
   let playing = true;
   let scale = 1;
   let time = 0, last = performance.now(), frame = 0;
@@ -65,6 +68,10 @@ export function createEngine(host: HTMLElement): FragmentEngine {
     gl.uniform4f(loc('uMouse'), mouse[0] * (w / Math.max(1, canvas.width)), mouse[1] * (h / Math.max(1, canvas.height)), mouse[2], mouse[3]);
     gl.uniform1i(loc('uFrame'), frame);
     gl.uniform4f(loc('uAudio'), audio[0], audio[1], audio[2], audio[3]);
+    const now = performance.now() / 1000;
+    const pal = fxPalette(base, fx, now);
+    gl.uniform1f(loc('uFxOn'), fx.mode === 'palette' ? 0 : 1);
+    gl.uniform3fv(loc('uRamp[0]'), rampStops(makeRamp(base, fx, now)));
     gl.uniform3fv(loc('uBg'), hexToRgb(pal.bg));
     gl.uniform3fv(loc('uInk'), hexToRgb(pal.ink));
     gl.uniform3fv(loc('uAccent'), hexToRgb(pal.accent));
@@ -112,7 +119,8 @@ export function createEngine(host: HTMLElement): FragmentEngine {
     setUniforms(v) { uniforms = v; },
     setColors(c) { colors = c; },
     setClock(sp, lp) { speed = sp; loop = lp; if (loop > 0) time %= loop; },
-    setPalette(id) { pal = getPalette(id); },
+    setPalette(id) { base = getPalette(id); },
+    setColourFx(v) { fx = v; },
     setPlaying(on) { playing = on; },
     setScale(s) { scale = s; },
     restart() { time = 0; frame = 0; },

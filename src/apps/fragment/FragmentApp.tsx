@@ -5,6 +5,8 @@
 // the last good picture running and marks the line. A comment after a float
 // uniform turns it into a slider.
 // ---------------------------------------------------------------------------
+import { ColourFxControls } from '../../suite/ColourFx';
+import { FX_DEFAULT, sanitizeFx, type ColourFx } from '../../shared/colour';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createEngine, type FragmentEngine } from './engine';
 import { BLANK, SKETCHES, parseColors, parseSliders, parseToggles } from './shaders';
@@ -31,10 +33,10 @@ import './fragment.css';
 const TOOL_ID = 'fragment';
 type ExportKind = 'png' | 'video' | 'glsl';
 
-interface Settings { sketch: string; name: string; code: string; values: Record<string, number>; colors: Record<string, string>; pal: string; speed: number; loop: number }
+interface Settings { sketch: string; name: string; code: string; values: Record<string, number>; colors: Record<string, string>; pal: string; fx: ColourFx; speed: number; loop: number }
 interface Saved { id: string; name: string; code: string; values: Record<string, number>; colors?: Record<string, string> }
 
-const DEFAULTS: Settings = { sketch: 'rings', name: 'Ink rings', code: SKETCHES[0].code, values: {}, colors: {}, pal: 'paper', speed: 1, loop: 0 };
+const DEFAULTS: Settings = { sketch: 'rings', name: 'Ink rings', code: SKETCHES[0].code, values: {}, colors: {}, pal: 'paper', fx: FX_DEFAULT, speed: 1, loop: 0 };
 
 function sanitize(v: unknown): Settings {
   const o = (v && typeof v === 'object' ? v : {}) as Partial<Settings>;
@@ -46,6 +48,7 @@ function sanitize(v: unknown): Settings {
     code: typeof o.code === 'string' && o.code.length < 60000 ? o.code : DEFAULTS.code,
     values,
     colors: Object.fromEntries(Object.entries(o.colors && typeof o.colors === 'object' ? o.colors : {}).filter(([, x]) => typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x))) as Record<string, string>,
+    fx: sanitizeFx(o.fx),
     speed: typeof o.speed === 'number' && Number.isFinite(o.speed) ? clamp(o.speed, 0, 4) : 1,
     loop: typeof o.loop === 'number' && Number.isFinite(o.loop) ? clamp(o.loop, 0, 60) : 0,
     pal: PALETTES.some((p) => p.id === o.pal) ? o.pal! : DEFAULTS.pal,
@@ -151,6 +154,7 @@ export default function FragmentApp() {
   useEffect(() => { eng.current?.setColors(colors); }, [colors]);
   useEffect(() => { eng.current?.setClock(s.speed, s.loop); }, [s.speed, s.loop]);
   useEffect(() => { eng.current?.setPalette(s.pal); }, [s.pal]);
+  useEffect(() => { eng.current?.setColourFx(s.fx); }, [s.fx]);
   useEffect(() => { eng.current?.setPlaying(playing); }, [playing]);
   useEffect(() => { eng.current?.setScale(scale); save('fragment:scale', scale); }, [scale]);
   useEffect(() => save('fragment:editor', editorOpen), [editorOpen]);
@@ -365,7 +369,8 @@ export default function FragmentApp() {
             </Panel>
             <Panel title="Colour" icon={<IconPalette />}>
               <PaletteSwatches value={s.pal} onChange={(pal) => setS((cur) => ({ ...cur, pal }))} />
-              <p className="field-hint" style={{ marginTop: 0 }}>The palette reaches the shader as uBg, uInk and uAccent.</p>
+              <ColourFxControls value={s.fx} pal={s.pal} onChange={(fx) => setS((cur) => ({ ...cur, fx }))} />
+              <p className="field-hint" style={{ marginTop: 0 }}>The palette reaches the shader as uBg, uInk and uAccent. <code className="t-mono">fxInk(t)</code> follows Ramp or Spectrum; <code className="t-mono">fxRamp(t)</code> always walks the ramp.</p>
             </Panel>
             <Panel title="Render" icon={<IconImage />}>
               <div className="field">

@@ -4,6 +4,7 @@
 // colour in the inspector. Paint chemicals in with the brush; the plate
 // wraps, so every frame is a seamless tile.
 // ---------------------------------------------------------------------------
+import { ColourFxControls } from '../../suite/ColourFx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createEngine, type MorphogenEngine } from './engine';
 import { PRESETS, sanitize, shareState, type Look, type SeedKind, type Settings } from './state';
@@ -252,6 +253,7 @@ export default function MorphogenApp() {
         </Panel>
         <Panel title="Colour" icon={<IconPalette />}>
           <PaletteSwatches value={s.pal} onChange={(pal) => update({ pal })} />
+          <ColourFxControls value={s.fx} pal={s.pal} onChange={(fx) => update({ fx })} />
           <div className="field">
             <div className="field-head"><span className="field-label">Look</span></div>
             <Segmented<Look> value={s.look} onChange={(look) => update({ look })} label="Look" options={[{ value: 'smooth', label: 'Smooth' }, { value: 'contour', label: 'Contour' }, { value: 'relief', label: 'Relief' }]} />

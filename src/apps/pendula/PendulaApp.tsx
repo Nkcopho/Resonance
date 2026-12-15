@@ -4,6 +4,7 @@
 // inspector. Everything is one continuous pen line (or a stack of lines in
 // Waves), so the SVG export goes straight to a pen plotter.
 // ---------------------------------------------------------------------------
+import { ColourFxControls } from '../../suite/ColourFx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createEngine, type PendulaEngine } from './engine';
 import { DEFAULTS, PRESETS, randomise, sanitize, type Mode, type Osc, type Settings } from './state';
@@ -85,7 +86,7 @@ export default function PendulaApp() {
 
   const pick = (id: string) => {
     const p = PRESETS.find((x) => x.id === id)!;
-    setS((cur) => sanitize({ ...DEFAULTS, pal: cur.pal, weight: cur.weight, alpha: cur.alpha, gradient: cur.gradient, fade: cur.fade, ...p.s, preset: id }));
+    setS((cur) => sanitize({ ...DEFAULTS, pal: cur.pal, weight: cur.weight, alpha: cur.alpha, gradient: cur.gradient, fade: cur.fade, fx: cur.fx, ...p.s, preset: id }));
     setTimeout(() => eng.current?.swing(2400), 0);
   };
   const shuffle = () => {
@@ -252,9 +253,10 @@ export default function PendulaApp() {
             </Panel>
             <Panel title="Line" icon={<IconPalette />}>
               <PaletteSwatches value={s.pal} onChange={(pal) => style({ pal })} />
+              <ColourFxControls value={s.fx} pal={s.pal} onChange={(fx) => style({ fx })} hint={s.fx.mode === 'palette' ? undefined : 'Colour runs along the line from first stroke to last. Screen and PNG only: the plotter SVG is one pen.'} />
               <Slider label="Weight" value={s.weight} min={0.2} max={4} step={0.05} onChange={(v) => style({ weight: v })} />
               <Slider label="Opacity" value={s.alpha} min={0.05} max={1} step={0.01} onChange={(v) => style({ alpha: v })} hint="Low opacity shows where the pen passes most." />
-              <Slider label="Ink to accent" value={s.gradient} min={0} max={1} step={0.01} onChange={(v) => style({ gradient: v })} hint="Colour shifts along the line, from first stroke to last. Screen only: the plotter SVG is one pen." />
+              {s.fx.mode === 'palette' ? <Slider label="Ink to accent" value={s.gradient} min={0} max={1} step={0.01} onChange={(v) => style({ gradient: v })} hint="Colour shifts along the line, from first stroke to last. Screen only: the plotter SVG is one pen." /> : null}
               <Slider label="Pen running dry" value={s.fade} min={0} max={1} step={0.01} onChange={(v) => style({ fade: v })} format={(v) => (v ? `${Math.round(v * 100)}%` : 'Off')} hint="The line fades from first stroke to last." />
             </Panel>
           </>

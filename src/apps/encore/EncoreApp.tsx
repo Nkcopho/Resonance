@@ -6,7 +6,8 @@
 // ---------------------------------------------------------------------------
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createEngine, type EncoreEngine } from './engine';
-import { DEFAULTS, PARAMS, PARAM_GROUPS, SCENES, sanitize, type ParamKey, type SceneId, type Settings } from './state';
+import { ColourFxControls } from '../../suite/ColourFx';
+import { DEFAULTS, LOOKS, PARAMS, PARAM_GROUPS, SCENES, sanitize, type ParamKey, type SceneId, type Settings } from './state';
 import { ShellGroup, ShellItem, ToolShell } from '../../suite/ToolShell';
 import { ExportDialog, PaletteSwatches, clock } from '../../suite/ToolWidgets';
 import { useToolCommands } from '../../suite/commands';
@@ -298,6 +299,9 @@ export default function EncoreApp() {
             <ShellGroup title="Scenes">
               {SCENES.map((x, i) => <ShellItem key={x.id} on={s.scene === x.id} code={sceneKey(i)} name={x.name} blurb={x.blurb} onClick={() => setScene(x.id)} />)}
             </ShellGroup>
+            <ShellGroup title="Feedback looks">
+              {LOOKS.map((l) => <ShellItem key={l.id} on={false} name={l.name} blurb={l.blurb} onClick={() => setS((cur) => ({ ...cur, p: { ...cur.p, ...l.p }, fx: { ...cur.fx, ...l.fx } }))} />)}
+            </ShellGroup>
             <ShellGroup title="Sound">
               <div className="tshell-meter" aria-hidden="true" style={{ padding: '0 8px' }}>
                 {meter.map((v, i) => <i key={i} className={v > 0.75 ? 'hot' : undefined} style={{ height: `${Math.max(4, v * 100)}%` }} />)}
@@ -335,6 +339,7 @@ export default function EncoreApp() {
             {midiPanel}
             <Panel title="Colour" icon={<IconPalette />}>
               <PaletteSwatches value={s.pal} onChange={(pal) => setS((cur) => ({ ...cur, pal }))} />
+              <ColourFxControls value={s.fx} pal={s.pal} onChange={(fx) => setS((cur) => ({ ...cur, fx }))} />
             </Panel>
           </>
         ),

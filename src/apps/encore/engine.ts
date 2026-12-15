@@ -1,18 +1,24 @@
 // ---------------------------------------------------------------------------
-// ENCORE ENGINE: a 2D canvas render loop with frame feedback. Each frame the
-// last frame is redrawn slightly zoomed and turned (trails), then the scene
-// draws on top. Scenes are small functions of the sound features; React only
-// pushes settings in. MIDI and keys reach the engine through set()/flash().
+// ENCORE ENGINE. Scenes are small 2D-canvas functions of the sound features;
+// they draw onto a transparent layer. Feedback runs on the GPU (WebGL2):
+// each frame the last frame is resampled zoomed, turned, warped, blurred,
+// split into RGB and hue-shifted, faded, and the new scene layer is laid
+// over it. Trails live in half-float targets, so they fade out cleanly
+// instead of leaving 8-bit smudges. Without WebGL2 a 2D fallback runs the
+// old copy-and-fade loop. React only pushes settings in.
 // ---------------------------------------------------------------------------
 import { getPalette, withAlpha, type Palette } from '../../shared/palettes';
+import { fxPalette, makeRamp, rgbCss, rgbHex, type Ramp } from '../../shared/colour';
+import { createGL, FULLSCREEN_VS, hexToRgb, mustCompile } from '../../shared/gl';
 import { createAnalyser, type Features } from './analysis';
 import type { Params, SceneId, Settings } from './state';
 
-interface Ctx { g: CanvasRenderingContext2D; w: number; h: number; f: Features; p: Params; pal: Palette; t: number; dpr: number; flash: number }
+interface Ctx { g: CanvasRenderingContext2D; w: number; h: number; f: Features; p: Params; pal: Palette; t: number; dpr: number; flash: number; ramp: Ramp | null }
 type Scene = (c: Ctx) => void;
 
 const TAU = Math.PI * 2;
-const colour = (c: Ctx, hot: number) => (hot > 1 - c.p.accent * 0.9 ? c.pal.accent : c.pal.ink);
+/** stroke colour for something this loud: accent on peaks, or along the ramp when colour effects are on */
+const colour = (c: Ctx, hot: number) => (c.ramp ? rgbCss(c.ramp(Math.min(1, hot) * 0.5 + (hot > 1 - c.p.accent * 0.9 ? 0.5 : 0))) : hot > 1 - c.p.accent * 0.9 ? c.pal.accent : c.pal.ink);
 
 /** draw fn n times around the centre */
 function symmetric(c: Ctx, n: number, fn: (k: number) => void) {
@@ -397,21 +403,80 @@ function makeWeb(): Scene {
   };
 }
 
+
+const HEAD = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 o;
+`;
+
+/** last frame, transformed and faded, with the new scene layer over it (premultiplied) */
+const FEED = HEAD + `
+uniform sampler2D uPrev, uScene;
+uniform vec2 uTexel;
+uniform float uAspect, uKeep, uZoom, uSpin, uWarp, uBlur, uHue, uSplit, uTime, uBass;
+vec3 hueTurn(vec3 c, float a) {
+  // rotate about the grey axis (Rodrigues), cheap and brightness-preserving
+  const vec3 k = vec3(0.57735);
+  float cs = cos(a), sn = sin(a);
+  return c * cs + cross(k, c) * sn + k * dot(k, c) * (1.0 - cs);
+}
+vec4 prev(vec2 uv) {
+  vec4 c = texture(uPrev, uv);
+  if (uBlur > 0.0) {
+    vec2 d = uTexel * (1.0 + uBlur * 3.0);
+    c = c * 0.4 + 0.15 * (texture(uPrev, uv + vec2(d.x, 0.0)) + texture(uPrev, uv - vec2(d.x, 0.0)) + texture(uPrev, uv + vec2(0.0, d.y)) + texture(uPrev, uv - vec2(0.0, d.y)));
+  }
+  return c;
+}
+void main() {
+  vec2 p = vUv - 0.5;
+  p.x *= uAspect;
+  float cs = cos(-uSpin), sn = sin(-uSpin);
+  p = mat2(cs, sn, -sn, cs) * p / (1.0 + uZoom);
+  if (uWarp > 0.0) p += uWarp * 0.006 * (0.4 + uBass) * vec2(sin(p.y * 9.0 + uTime * 1.3), cos(p.x * 9.0 - uTime * 1.1));
+  vec2 split = normalize(p + 1e-5) * uSplit * 0.006;
+  p.x /= uAspect;
+  vec2 uv = p + 0.5;
+  vec4 t = prev(uv);
+  if (uSplit > 0.0) { t.r = prev(uv + split).r; t.b = prev(uv - split).b; }
+  t.rgb = hueTurn(t.rgb, uHue);
+  t = clamp(t, 0.0, 1.0) * uKeep;
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) t = vec4(0.0);
+  vec4 s = texture(uScene, vUv);
+  o = s + t * (1.0 - s.a);
+}`;
+
+/** the feedback buffer over the background, plus the beat flash */
+const SHOW = HEAD + `
+uniform sampler2D uImg;
+uniform vec3 uBg, uFlashCol;
+uniform float uFlash;
+void main() {
+  vec4 c = texture(uImg, vUv);
+  vec3 col = c.rgb + uBg * (1.0 - clamp(c.a, 0.0, 1.0));
+  o = vec4(mix(col, uFlashCol, uFlash * 0.6), 1.0);
+}`;
+
 export interface EncoreEngine {
   set(s: Settings): void;
   flash(): void;
   canvas(): HTMLCanvasElement;
   features(): Features;
   fps(): number;
+  /** true when feedback runs on the GPU */
+  gpu(): boolean;
   destroy(): void;
 }
+
+interface FbTarget { tex: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number }
 
 export function createEngine(host: HTMLElement): EncoreEngine {
   const canvas = document.createElement('canvas');
   host.appendChild(canvas);
-  const g = canvas.getContext('2d', { alpha: false })!;
-  const buf = document.createElement('canvas');
-  const bg = buf.getContext('2d', { alpha: false })!;
+  const glc = createGL(canvas, { antialias: false });
+  const layer = document.createElement('canvas');
+  const lg = layer.getContext('2d')!;
   const analyser = createAnalyser();
   const scenes: Record<SceneId, Scene> = { halo, scope, ridges: makeRidges(), swarm: makeSwarm(), tunnel: makeTunnel(), mirror, bars, orbits: makeOrbits(), rain: makeRain(), grid, bloom, web: makeWeb() };
   let s: Settings | null = null;
@@ -420,53 +485,150 @@ export function createEngine(host: HTMLElement): EncoreEngine {
   let turn = 0;
   let frames = 0, fpsAt = last, fps = 0;
 
+  // ---- GPU feedback ----
+  const gl = glc?.gl ?? null;
+  let P: { feed: WebGLProgram; show: WebGLProgram } | null = null;
+  let A: FbTarget | null = null, B: FbTarget | null = null;
+  let sceneTex: WebGLTexture | null = null;
+  const half = !!glc?.floatKind;
+  if (gl) {
+    P = { feed: mustCompile(gl, FEED, FULLSCREEN_VS), show: mustCompile(gl, SHOW, FULLSCREEN_VS) };
+    sceneTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  }
+  const target = (w: number, h: number): FbTarget => {
+    const g = gl!;
+    const tex = g.createTexture()!;
+    g.bindTexture(g.TEXTURE_2D, tex);
+    // half floats filter everywhere WebGL2 runs and fade smoothly; RGBA8 if the device can't render to them
+    if (half) g.texImage2D(g.TEXTURE_2D, 0, g.RGBA16F, w, h, 0, g.RGBA, g.HALF_FLOAT, null);
+    else g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, null);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
+    const fb = g.createFramebuffer()!;
+    g.bindFramebuffer(g.FRAMEBUFFER, fb);
+    g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, tex, 0);
+    g.clearColor(0, 0, 0, 0);
+    g.clear(g.COLOR_BUFFER_BIT);
+    g.bindFramebuffer(g.FRAMEBUFFER, null);
+    return { tex, fb, w, h };
+  };
+  const drop = (t: FbTarget | null) => { if (t && gl) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); } };
+
+  // ---- 2D fallback ----
+  const g2 = gl ? null : canvas.getContext('2d', { alpha: false });
+  const buf = document.createElement('canvas');
+  const bg2 = gl ? null : buf.getContext('2d', { alpha: false });
+
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
     if (!s) return;
     const dpr = Math.min(1.5, window.devicePixelRatio || 1);
     const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
     if (!w || !h) return;
-    if (w !== canvas.width || h !== canvas.height) { canvas.width = buf.width = w; canvas.height = buf.height = h; }
+    const resized = w !== canvas.width || h !== canvas.height;
+    if (resized) { canvas.width = layer.width = buf.width = w; canvas.height = layer.height = buf.height = h; }
     const dt = Math.min(0.1, (now - last) / 1000);
+    const k60 = dt * 60; // per-frame rates are tuned at 60 fps
     last = now;
     const t = (now - t0) / 1000;
-    const f = analyser.update(t, dt, s.p.smooth, s.p.sens);
-    if (f.beat && s.p.strobe > 0) flash = Math.max(flash, s.p.strobe);
-    const pal = getPalette(s.pal);
     const p = s.p;
-    // feedback: last frame, zoomed and turned, faded toward the background
-    g.globalAlpha = 1;
-    g.fillStyle = pal.bg;
-    g.fillRect(0, 0, w, h);
-    if (p.trails > 0) {
-      g.globalAlpha = p.trails;
-      g.save();
-      g.translate(w / 2, h / 2);
-      g.rotate(p.spin * 0.03);
-      const z = 1 + p.zoom * 0.04 * (1 + f.pulse * 0.5);
-      g.scale(z, z);
-      g.drawImage(buf, -w / 2, -h / 2);
-      g.restore();
+    const f = analyser.update(t, dt, p.smooth, p.sens);
+    if (f.beat && p.strobe > 0) flash = Math.max(flash, p.strobe);
+    const fx = s.fx;
+    const base = getPalette(s.pal);
+    const pal0 = fxPalette(base, fx, t);
+    const ramp = fx.mode === 'palette' ? null : makeRamp(base, fx, t);
+    // with a ramp on, ink and accent travel along it too, so every scene takes the colour
+    const pal = ramp ? { ...pal0, ink: rgbHex(ramp(0)), accent: rgbHex(ramp(0.5)) } : pal0;
+
+    // the scene, on a transparent layer
+    lg.setTransform(1, 0, 0, 1, 0, 0);
+    lg.clearRect(0, 0, w, h);
+    if (!gl) {
+      // 2D fallback: the old feedback, faded copy of the last frame
+      const g = g2!;
       g.globalAlpha = 1;
-    }
-    if (flash > 0) {
-      g.globalAlpha = flash * 0.6;
-      g.fillStyle = pal.accent;
+      g.fillStyle = pal.bg;
       g.fillRect(0, 0, w, h);
-      g.globalAlpha = 1;
-      flash = Math.max(0, flash - dt * 4);
+      if (p.trails > 0) {
+        g.globalAlpha = Math.pow(p.trails, k60);
+        g.save();
+        g.translate(w / 2, h / 2);
+        g.rotate(p.spin * 0.03 * k60);
+        const z = 1 + p.zoom * 0.04 * (1 + f.pulse * 0.5) * k60;
+        g.scale(z, z);
+        g.drawImage(buf, -w / 2, -h / 2);
+        g.restore();
+        g.globalAlpha = 1;
+      }
     }
     turn += p.turn * dt * 0.8;
-    g.save();
+    const target2d = gl ? lg : g2!;
+    target2d.save();
     if (p.size !== 1 || turn) {
-      g.translate(w / 2, h / 2);
-      g.rotate(turn);
-      g.scale(p.size, p.size);
-      g.translate(-w / 2, -h / 2);
+      target2d.translate(w / 2, h / 2);
+      target2d.rotate(turn);
+      target2d.scale(p.size, p.size);
+      target2d.translate(-w / 2, -h / 2);
     }
-    scenes[s.scene]({ g, w, h, f, p, pal, t, dpr: dpr / Math.max(0.3, p.size), flash });
-    g.restore();
-    bg.drawImage(canvas, 0, 0);
+    scenes[s.scene]({ g: target2d, w, h, f, p, pal, t, dpr: dpr / Math.max(0.3, p.size), flash, ramp });
+    target2d.restore();
+
+    if (gl && P && sceneTex) {
+      if (resized || !A || !B) { drop(A); drop(B); A = target(w, h); B = target(w, h); }
+      gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, layer);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      // feedback: A (last) + scene -> B
+      const U = (n: string) => gl.getUniformLocation(P!.feed, n);
+      gl.useProgram(P.feed);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, A.tex); gl.uniform1i(U('uPrev'), 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, sceneTex); gl.uniform1i(U('uScene'), 1);
+      gl.uniform2f(U('uTexel'), 1 / w, 1 / h);
+      gl.uniform1f(U('uAspect'), w / h);
+      gl.uniform1f(U('uKeep'), p.trails > 0 ? Math.pow(p.trails, k60) : 0);
+      gl.uniform1f(U('uZoom'), p.zoom * 0.04 * (1 + f.pulse * 0.5) * k60);
+      gl.uniform1f(U('uSpin'), p.spin * 0.03 * k60);
+      gl.uniform1f(U('uWarp'), p.warp);
+      gl.uniform1f(U('uBlur'), p.blur);
+      gl.uniform1f(U('uHue'), p.hueDrift * 0.06 * k60);
+      gl.uniform1f(U('uSplit'), p.split * (0.4 + f.pulse));
+      gl.uniform1f(U('uTime'), t);
+      gl.uniform1f(U('uBass'), Math.min(2, f.bass * p.gain));
+      gl.bindFramebuffer(gl.FRAMEBUFFER, B.fb);
+      gl.viewport(0, 0, w, h);
+      glc!.quad();
+      [A, B] = [B, A];
+      // show
+      const V = (n: string) => gl.getUniformLocation(P!.show, n);
+      gl.useProgram(P.show);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, A.tex); gl.uniform1i(V('uImg'), 0);
+      gl.uniform3fv(V('uBg'), hexToRgb(pal.bg));
+      gl.uniform3fv(V('uFlashCol'), hexToRgb(pal.accent));
+      gl.uniform1f(V('uFlash'), flash);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, w, h);
+      glc!.quad();
+    } else if (g2) {
+      if (flash > 0) {
+        g2.globalAlpha = flash * 0.6;
+        g2.fillStyle = pal.accent;
+        g2.fillRect(0, 0, w, h);
+        g2.globalAlpha = 1;
+      }
+      bg2!.drawImage(canvas, 0, 0);
+    }
+    flash = Math.max(0, flash - dt * 4);
     frames++;
     if (now - fpsAt > 500) { fps = Math.round((frames * 1000) / (now - fpsAt)); frames = 0; fpsAt = now; }
   };
@@ -478,6 +640,16 @@ export function createEngine(host: HTMLElement): EncoreEngine {
     canvas: () => canvas,
     features: () => analyser.features,
     fps: () => fps,
-    destroy() { cancelAnimationFrame(raf); canvas.remove(); },
+    gpu: () => !!gl,
+    destroy() {
+      cancelAnimationFrame(raf);
+      if (gl) {
+        drop(A); drop(B);
+        if (sceneTex) gl.deleteTexture(sceneTex);
+        if (P) { gl.deleteProgram(P.feed); gl.deleteProgram(P.show); }
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+      }
+      canvas.remove();
+    },
   };
 }

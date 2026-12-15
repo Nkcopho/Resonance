@@ -3,6 +3,7 @@
 // Every control in PARAMS can be moved by a MIDI knob (MIDI learn).
 // ---------------------------------------------------------------------------
 import { clamp, mergeKnown } from '../../shared/share';
+import { FX_DEFAULT, sanitizeFx, type ColourFx } from '../../shared/colour';
 
 export type SceneId = 'halo' | 'scope' | 'ridges' | 'swarm' | 'tunnel' | 'mirror' | 'bars' | 'orbits' | 'rain' | 'grid' | 'bloom' | 'web';
 
@@ -46,6 +47,14 @@ export interface Params {
   sens: number;
   /** the background flashes accent on each beat */
   strobe: number;
+  /** trails turn through the hues as they fade, −1..1 */
+  hueDrift: number;
+  /** trails ripple, more with the bass */
+  warp: number;
+  /** trails soften as they fade */
+  blur: number;
+  /** trails split into red and blue, wider on beats */
+  split: number;
 }
 
 export type ParamKey = keyof Params;
@@ -58,6 +67,10 @@ export const PARAMS: { key: ParamKey; group: ParamGroup; label: string; min: num
   { key: 'trails', group: 'Feedback', label: 'Trails', min: 0, max: 0.97, step: 0.01, hint: 'How much of the last frame stays.' },
   { key: 'zoom', group: 'Feedback', label: 'Feedback zoom', min: -1, max: 1, step: 0.01, hint: 'Trails drift outward or inward.' },
   { key: 'spin', group: 'Feedback', label: 'Feedback spin', min: -1, max: 1, step: 0.01 },
+  { key: 'hueDrift', group: 'Feedback', label: 'Trail hue drift', min: -1, max: 1, step: 0.01, hint: 'Trails turn through the colour wheel as they fade.' },
+  { key: 'warp', group: 'Feedback', label: 'Warp', min: 0, max: 1, step: 0.01, hint: 'Trails ripple, harder with the bass.' },
+  { key: 'blur', group: 'Feedback', label: 'Smear', min: 0, max: 1, step: 0.01, hint: 'Trails soften into glow as they fade.' },
+  { key: 'split', group: 'Feedback', label: 'RGB split', min: 0, max: 1, step: 0.01, hint: 'Trails separate into red and blue, wider on beats.' },
   { key: 'sym', group: 'Scene', label: 'Symmetry', min: 1, max: 12, step: 1 },
   { key: 'shape', group: 'Scene', label: 'Shape', min: 0, max: 1, step: 0.01 },
   { key: 'accent', group: 'Scene', label: 'Accent', min: 0, max: 1, step: 0.01, hint: 'How often peaks and beats flash in the accent colour.' },
@@ -73,12 +86,15 @@ export interface Settings {
   scene: SceneId;
   pal: string;
   p: Params;
+  /** shared colour effects (mode, hue, shift, spin) */
+  fx: ColourFx;
 }
 
 export const DEFAULTS: Settings = {
   scene: 'halo',
   pal: 'noir',
-  p: { gain: 1, trails: 0.7, zoom: 0.25, spin: 0.1, sym: 2, shape: 0.5, accent: 0.5, weight: 1.6, size: 1, turn: 0, smooth: 0.3, sens: 0.5, strobe: 0 },
+  p: { gain: 1, trails: 0.7, zoom: 0.25, spin: 0.1, sym: 2, shape: 0.5, accent: 0.5, weight: 1.6, size: 1, turn: 0, smooth: 0.3, sens: 0.5, strobe: 0, hueDrift: 0, warp: 0, blur: 0, split: 0 },
+  fx: FX_DEFAULT,
 };
 
 export function sanitize(v: unknown): Settings {
@@ -86,5 +102,15 @@ export function sanitize(v: unknown): Settings {
   if (!SCENES.some((x) => x.id === s.scene)) s.scene = 'halo';
   for (const d of PARAMS) s.p[d.key] = clamp(s.p[d.key], d.min, d.max);
   s.p.sym = Math.round(s.p.sym);
+  s.fx = sanitizeFx(s.fx);
   return s;
 }
+
+/** feedback looks: a starting point for the Feedback and colour controls */
+export const LOOKS: { id: string; name: string; blurb: string; p: Partial<Params>; fx: Partial<ColourFx> }[] = [
+  { id: 'clean', name: 'Clean', blurb: 'Short trails, palette colours', p: { trails: 0.55, zoom: 0.15, spin: 0.05, hueDrift: 0, warp: 0, blur: 0, split: 0 }, fx: { mode: 'palette', spin: 0 } },
+  { id: 'tunnel', name: 'Tunnel vision', blurb: 'Long trails rushing outward', p: { trails: 0.93, zoom: 0.7, spin: 0.2, hueDrift: 0.15, warp: 0, blur: 0.2, split: 0 }, fx: { mode: 'ramp', spin: 0.05 } },
+  { id: 'liquid', name: 'Liquid', blurb: 'Trails ripple and melt with the bass', p: { trails: 0.9, zoom: 0.1, spin: -0.1, hueDrift: 0.1, warp: 0.8, blur: 0.5, split: 0 }, fx: { mode: 'spectrum', spin: 0.03 } },
+  { id: 'prism', name: 'Prism', blurb: 'Rainbow trails that split on every beat', p: { trails: 0.88, zoom: 0.35, spin: 0.15, hueDrift: 0.5, warp: 0.1, blur: 0, split: 0.7 }, fx: { mode: 'spectrum', spin: 0.1 } },
+  { id: 'smoke', name: 'Smoke', blurb: 'Soft, slow and drifting', p: { trails: 0.95, zoom: -0.2, spin: 0.08, hueDrift: -0.05, warp: 0.35, blur: 1, split: 0 }, fx: { mode: 'ramp', spin: -0.02 } },
+];
