@@ -47,6 +47,7 @@ function paint(ctx: CanvasRenderingContext2D, paths: Path[], s: Settings, w: num
       const end = Math.min(p.length, i + per, limit - done + 1);
       const t = single ? i / p.length : pi / Math.max(1, fitted.length - 1);
       ctx.strokeStyle = s.gradient > 0 ? mix(pal.ink, pal.accent, t * s.gradient) : pal.ink;
+      if (s.fade > 0) ctx.globalAlpha = s.alpha * (1 - s.fade * (single ? i / p.length : t) * 0.95);
       ctx.beginPath();
       ctx.moveTo(p[i][0], p[i][1]);
       for (let k = i + 1; k < end; k++) ctx.lineTo(p[k][0], p[k][1]);
@@ -106,7 +107,7 @@ export function createEngine(host: HTMLElement): PendulaEngine {
     set(next) {
       s = next;
       // geometry only depends on the recipe, not on colour or weight
-      const k = JSON.stringify([next.mode, next.x1, next.x2, next.y1, next.y2, next.r, next.duration, next.waves, next.seed]);
+      const k = JSON.stringify([next.mode, next.x1, next.x2, next.y1, next.y2, next.r, next.duration, next.waves, next.form, next.seed]);
       if (k !== key) { key = k; paths = trace(next); }
       dirty = true;
     },

@@ -60,14 +60,15 @@ uniform float uSeed;
 uniform int uKind;
 uniform float uAspect;
 uniform vec2 uOn; // the reacting state for this feed and kill
+uniform float uDensity, uScale;
 void main() {
   vec2 p = vec2(vUv.x * uAspect, vUv.y);
   vec2 s = vec2(uSeed * 0.0137, uSeed * 0.0071);
   float on = 0.0;
   if (uKind == 0) {
-    vec2 g = p * 10.0;
+    vec2 g = p * uScale;
     vec2 cell = floor(g);
-    if (hash(cell + s) < 0.22 && length(fract(g) - 0.5 - (vec2(hash(cell + s + 3.1), hash(cell + s + 7.7)) - 0.5) * 0.4) < 0.18) on = 1.0;
+    if (hash(cell + s) < uDensity && length(fract(g) - 0.5 - (vec2(hash(cell + s + 3.1), hash(cell + s + 7.7)) - 0.5) * 0.4) < 0.18) on = 1.0;
   } else if (uKind == 1) {
     vec2 d = p - vec2(uAspect * 0.5, 0.5);
     if (max(abs(d.x), abs(d.y)) < 0.05) on = 1.0;
@@ -75,7 +76,7 @@ void main() {
     float r = length(p - vec2(uAspect * 0.5, 0.5));
     if (abs(r - 0.28) < 0.01 || abs(r - 0.12) < 0.008) on = 1.0;
   } else if (uKind == 3) {
-    if (hash(floor(p * 40.0) + s) > 0.7) on = 1.0;
+    if (hash(floor(p * uScale * 4.0) + s) > 1.0 - uDensity * 1.36) on = 1.0;
   } else {
     float w = sin(p.x * 46.0 + sin(p.y * 6.0 + s.x) * 2.0);
     if (w > 0.94) on = 1.0;
@@ -93,7 +94,8 @@ const RENDER = HEAD + `
 uniform sampler2D uState;
 uniform vec2 uTexel;
 uniform vec3 uBg, uInk, uAcc;
-uniform float uLevel, uAccent;
+uniform float uLevel, uAccent, uSoft, uDepth;
+uniform vec2 uLight;
 uniform int uLook;
 float V(vec2 uv) { return texture(uState, uv).g; }
 void main() {
@@ -107,8 +109,8 @@ void main() {
   } else if (uLook == 2) {
     float gx = V(vUv + vec2(uTexel.x, 0.0)) - V(vUv - vec2(uTexel.x, 0.0));
     float gy = V(vUv + vec2(0.0, uTexel.y)) - V(vUv - vec2(0.0, uTexel.y));
-    vec3 nrm = normalize(vec3(-gx * 9.0, -gy * 9.0, 1.0));
-    vec3 L = normalize(vec3(-0.5, 0.6, 0.65));
+    vec3 nrm = normalize(vec3(-gx * uDepth, -gy * uDepth, 1.0));
+    vec3 L = normalize(vec3(uLight * 0.78, 0.65));
     float diff = max(dot(nrm, L), 0.0);
     float spec = pow(max(dot(reflect(-L, nrm), vec3(0.0, 0.0, 1.0)), 0.0), 24.0);
     float t = smoothstep(uLevel - 0.15, uLevel + 0.1, v);
@@ -116,7 +118,7 @@ void main() {
     base = mix(base, uAcc, smoothstep(0.3, 0.45, v) * uAccent);
     col = base * (0.45 + 0.7 * diff) + spec * 0.35;
   } else {
-    float t = smoothstep(uLevel - 0.12, uLevel + 0.12, v);
+    float t = smoothstep(uLevel - uSoft, uLevel + uSoft, v);
     col = mix(uBg, uInk, t);
     float band = exp(-pow((v - uLevel - 0.06) / 0.035, 2.0));
     col = mix(col, uAcc, band * uAccent * 0.85);
@@ -207,6 +209,8 @@ export function createEngine(host: HTMLElement, opts: { onTick?: () => void } = 
     gl.uniform1f(U(P.seed, 'uAspect'), a.w / a.h);
     const [u0, v0] = seedState(s.f, s.k, s.preset === 'map');
     gl.uniform2f(U(P.seed, 'uOn'), u0, v0);
+    gl.uniform1f(U(P.seed, 'uDensity'), s.density);
+    gl.uniform1f(U(P.seed, 'uScale'), s.seedScale);
     gl.bindFramebuffer(gl.FRAMEBUFFER, a.fb);
     gl.viewport(0, 0, a.w, a.h);
     ctx.quad();
@@ -243,7 +247,9 @@ export function createEngine(host: HTMLElement, opts: { onTick?: () => void } = 
     const preset = PRESETS.find((p) => p.id === s!.preset);
     gl.useProgram(P.update);
     gl.uniform2f(U(P.update, 'uTexel'), 1 / a.w, 1 / a.h);
-    gl.uniform1f(U(P.update, 'uF'), s.f);
+    // drift swings the feed slowly, so the pattern keeps changing regime
+    const f = s.drift > 0 ? s.f * (1 + s.drift * Math.sin((steps / 10000) * s.driftRate * Math.PI * 2)) : s.f;
+    gl.uniform1f(U(P.update, 'uF'), f);
     gl.uniform1f(U(P.update, 'uK'), s.k);
     gl.uniform1f(U(P.update, 'uDu'), s.du);
     gl.uniform1f(U(P.update, 'uDv'), s.du * s.ratio);
@@ -281,6 +287,10 @@ export function createEngine(host: HTMLElement, opts: { onTick?: () => void } = 
     gl.uniform1f(U(P.render, 'uLevel'), s.level);
     gl.uniform1f(U(P.render, 'uAccent'), s.accent);
     gl.uniform1i(U(P.render, 'uLook'), LOOK_IDS[s.look]);
+    gl.uniform1f(U(P.render, 'uSoft'), s.soft);
+    gl.uniform1f(U(P.render, 'uDepth'), s.depth);
+    const la = (s.light * Math.PI) / 180;
+    gl.uniform2f(U(P.render, 'uLight'), Math.cos(la), Math.sin(la));
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.viewport(0, 0, w, h);
     ctx.quad();
@@ -327,7 +337,7 @@ export function createEngine(host: HTMLElement, opts: { onTick?: () => void } = 
       s = next;
       if (!a) { resize(true); return; }
       if (prev && prev.res !== next.res) resize(true);
-      if (prev && (prev.seed !== next.seed || prev.seedKind !== next.seedKind || (prev.preset !== next.preset && next.preset !== 'custom'))) seed();
+      if (prev && (prev.seed !== next.seed || prev.seedKind !== next.seedKind || prev.density !== next.density || prev.seedScale !== next.seedScale || (prev.preset !== next.preset && next.preset !== 'custom'))) seed();
     },
     reseed: seed,
     setPlaying(on) { playing = on; },

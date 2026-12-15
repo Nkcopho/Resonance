@@ -215,6 +215,7 @@ export function createEngine(host: HTMLElement): EncoreEngine {
   let s: Settings | null = null;
   let raf = 0, last = performance.now(), t0 = last;
   let flash = 0;
+  let turn = 0;
   let frames = 0, fpsAt = last, fps = 0;
 
   const frame = (now: number) => {
@@ -227,7 +228,8 @@ export function createEngine(host: HTMLElement): EncoreEngine {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     const t = (now - t0) / 1000;
-    const f = analyser.update(t, dt);
+    const f = analyser.update(t, dt, s.p.smooth, s.p.sens);
+    if (f.beat && s.p.strobe > 0) flash = Math.max(flash, s.p.strobe);
     const pal = getPalette(s.pal);
     const p = s.p;
     // feedback: last frame, zoomed and turned, faded toward the background
@@ -252,7 +254,16 @@ export function createEngine(host: HTMLElement): EncoreEngine {
       g.globalAlpha = 1;
       flash = Math.max(0, flash - dt * 4);
     }
-    scenes[s.scene]({ g, w, h, f, p, pal, t, dpr, flash });
+    turn += p.turn * dt * 0.8;
+    g.save();
+    if (p.size !== 1 || turn) {
+      g.translate(w / 2, h / 2);
+      g.rotate(turn);
+      g.scale(p.size, p.size);
+      g.translate(-w / 2, -h / 2);
+    }
+    scenes[s.scene]({ g, w, h, f, p, pal, t, dpr: dpr / Math.max(0.3, p.size), flash });
+    g.restore();
     bg.drawImage(canvas, 0, 0);
     frames++;
     if (now - fpsAt > 500) { fps = Math.round((frames * 1000) / (now - fpsAt)); frames = 0; fpsAt = now; }

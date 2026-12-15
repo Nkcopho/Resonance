@@ -4,7 +4,9 @@
 //
 // A sketch writes `outColor` in main(), or defines Shadertoy's
 // mainImage(out vec4, in vec2), which is wired up automatically.
-// `uniform float uName; // min, max, default` becomes a slider.
+// `uniform float uName; // min, max, default` becomes a slider,
+// `uniform float uName; // toggle, 1` a switch (0 or 1), and
+// `uniform vec3 uName; // color #ff6a00` a colour picker.
 // ---------------------------------------------------------------------------
 export const PRELUDE = `#version 300 es
 precision highp float;
@@ -29,6 +31,31 @@ export function assemble(src: string): string {
 }
 
 export interface SliderDef { name: string; min: number; max: number; def: number; label: string }
+export interface ToggleDef { name: string; def: number; label: string }
+export interface ColorDef { name: string; def: string; label: string }
+
+const nice = (name: string, label: string | undefined) => {
+  const l = (label || '').trim() || name.replace(/^u(?=[A-Z])/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
+  return l.charAt(0).toUpperCase() + l.slice(1);
+};
+
+/** `// toggle[, 0|1][, label]` after a float uniform */
+export function parseToggles(src: string): ToggleDef[] {
+  const out: ToggleDef[] = [];
+  const re = /uniform\s+float\s+(\w+)\s*;\s*\/\/\s*toggle\b\s*(?:,\s*([01]))?\s*(?:,\s*([^\n]*))?/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(src))) out.push({ name: m[1], def: m[2] === '1' ? 1 : 0, label: nice(m[1], m[3]) });
+  return out;
+}
+
+/** `// color #rrggbb[, label]` after a vec3 uniform */
+export function parseColors(src: string): ColorDef[] {
+  const out: ColorDef[] = [];
+  const re = /uniform\s+vec3\s+(\w+)\s*;\s*\/\/\s*colou?r\b\s*(#[0-9a-fA-F]{6})?\s*(?:,\s*([^\n]*))?/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(src))) out.push({ name: m[1], def: (m[2] || '#ffffff').toLowerCase(), label: nice(m[1], m[3]) });
+  return out;
+}
 
 export function parseSliders(src: string): SliderDef[] {
   const out: SliderDef[] = [];
@@ -70,6 +97,7 @@ export const SKETCHES: Sketch[] = [
 uniform float uRings; // 4, 60, 22, rings
 uniform float uWarp; // 0, 2, 0.6, warp
 uniform float uSpeed; // 0, 2, 0.3, speed
+uniform float uHot; // toggle, 1, accent rings
 ${NOISE}
 void main() {
   vec2 p = (gl_FragCoord.xy - 0.5 * uResolution) / uResolution.y;
@@ -79,7 +107,7 @@ void main() {
   float r = fract(d * uRings);
   float w = fwidth(d * uRings) * 1.2;
   float line = smoothstep(0.5 - w - 0.06, 0.5 - 0.06, r) - smoothstep(0.5 + 0.06, 0.5 + w + 0.06, r);
-  float hot = step(0.93, fract(floor(d * uRings) * 0.618));
+  float hot = step(0.93, fract(floor(d * uRings) * 0.618)) * uHot;
   outColor = vec4(mix(uBg, mix(uInk, uAccent, hot), line), 1.0);
 }
 `,

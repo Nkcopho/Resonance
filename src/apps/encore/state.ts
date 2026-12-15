@@ -30,19 +30,37 @@ export interface Params {
   shape: number;
   accent: number;
   weight: number;
+  /** scene size */
+  size: number;
+  /** the whole scene turns, −1..1 */
+  turn: number;
+  /** how slowly the spectrum falls back, 0 = jumpy */
+  smooth: number;
+  /** how easily a beat is detected */
+  sens: number;
+  /** the background flashes accent on each beat */
+  strobe: number;
 }
 
 export type ParamKey = keyof Params;
 
-export const PARAMS: { key: ParamKey; label: string; min: number; max: number; step: number; hint?: string }[] = [
-  { key: 'gain', label: 'Reactivity', min: 0.2, max: 3, step: 0.01, hint: 'How hard the scene answers the sound.' },
-  { key: 'trails', label: 'Trails', min: 0, max: 0.97, step: 0.01, hint: 'How much of the last frame stays.' },
-  { key: 'zoom', label: 'Feedback zoom', min: -1, max: 1, step: 0.01, hint: 'Trails drift outward or inward.' },
-  { key: 'spin', label: 'Feedback spin', min: -1, max: 1, step: 0.01 },
-  { key: 'sym', label: 'Symmetry', min: 1, max: 12, step: 1 },
-  { key: 'shape', label: 'Shape', min: 0, max: 1, step: 0.01 },
-  { key: 'accent', label: 'Accent', min: 0, max: 1, step: 0.01, hint: 'How often peaks and beats flash in the accent colour.' },
-  { key: 'weight', label: 'Line weight', min: 0.5, max: 6, step: 0.1 },
+export type ParamGroup = 'Scene' | 'Feedback' | 'Sound';
+export const PARAM_GROUPS: ParamGroup[] = ['Scene', 'Feedback', 'Sound'];
+
+export const PARAMS: { key: ParamKey; group: ParamGroup; label: string; min: number; max: number; step: number; hint?: string }[] = [
+  { key: 'gain', group: 'Sound', label: 'Reactivity', min: 0.2, max: 3, step: 0.01, hint: 'How hard the scene answers the sound.' },
+  { key: 'trails', group: 'Feedback', label: 'Trails', min: 0, max: 0.97, step: 0.01, hint: 'How much of the last frame stays.' },
+  { key: 'zoom', group: 'Feedback', label: 'Feedback zoom', min: -1, max: 1, step: 0.01, hint: 'Trails drift outward or inward.' },
+  { key: 'spin', group: 'Feedback', label: 'Feedback spin', min: -1, max: 1, step: 0.01 },
+  { key: 'sym', group: 'Scene', label: 'Symmetry', min: 1, max: 12, step: 1 },
+  { key: 'shape', group: 'Scene', label: 'Shape', min: 0, max: 1, step: 0.01 },
+  { key: 'accent', group: 'Scene', label: 'Accent', min: 0, max: 1, step: 0.01, hint: 'How often peaks and beats flash in the accent colour.' },
+  { key: 'weight', group: 'Scene', label: 'Line weight', min: 0.5, max: 6, step: 0.1 },
+  { key: 'size', group: 'Scene', label: 'Size', min: 0.3, max: 2, step: 0.01 },
+  { key: 'turn', group: 'Scene', label: 'Turn', min: -1, max: 1, step: 0.01, hint: 'The whole scene spins slowly one way or the other.' },
+  { key: 'smooth', group: 'Sound', label: 'Smoothing', min: 0, max: 0.95, step: 0.01, hint: 'Low is twitchy and instant; high glides.' },
+  { key: 'sens', group: 'Sound', label: 'Beat sensitivity', min: 0, max: 1, step: 0.01, hint: 'Higher catches softer beats.' },
+  { key: 'strobe', group: 'Sound', label: 'Beat strobe', min: 0, max: 1, step: 0.01, hint: 'The background flashes the accent on each beat.' },
 ];
 
 export interface Settings {
@@ -54,7 +72,7 @@ export interface Settings {
 export const DEFAULTS: Settings = {
   scene: 'halo',
   pal: 'noir',
-  p: { gain: 1, trails: 0.7, zoom: 0.25, spin: 0.1, sym: 2, shape: 0.5, accent: 0.5, weight: 1.6 },
+  p: { gain: 1, trails: 0.7, zoom: 0.25, spin: 0.1, sym: 2, shape: 0.5, accent: 0.5, weight: 1.6, size: 1, turn: 0, smooth: 0.3, sens: 0.5, strobe: 0 },
 };
 
 export function sanitize(v: unknown): Settings {

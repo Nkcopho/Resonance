@@ -12,6 +12,9 @@ export interface FragmentEngine {
   /** compile; null on success, else the errors (the old program keeps running) */
   compile(src: string): CompileError[] | null;
   setUniforms(values: Record<string, number>): void;
+  setColors(colors: Record<string, string>): void;
+  /** time runs at this rate; loop > 0 wraps it every loop seconds */
+  setClock(speed: number, loop: number): void;
   setPalette(id: string): void;
   setPlaying(on: boolean): void;
   setScale(s: number): void;
@@ -31,6 +34,8 @@ export function createEngine(host: HTMLElement): FragmentEngine {
   const { gl } = g;
   let program: WebGLProgram | null = null;
   let uniforms: Record<string, number> = {};
+  let colors: Record<string, string> = {};
+  let speed = 1, loop = 0;
   let pal = getPalette('paper');
   let playing = true;
   let scale = 1;
@@ -64,6 +69,7 @@ export function createEngine(host: HTMLElement): FragmentEngine {
     gl.uniform3fv(loc('uInk'), hexToRgb(pal.ink));
     gl.uniform3fv(loc('uAccent'), hexToRgb(pal.accent));
     for (const [k, v] of Object.entries(uniforms)) { const l = loc(k); if (l) gl.uniform1f(l, v); }
+    for (const [k, v] of Object.entries(colors)) { const l = loc(k); if (l) gl.uniform3fv(l, hexToRgb(v)); }
     gl.viewport(0, 0, w, h);
     g.quad();
   };
@@ -73,7 +79,7 @@ export function createEngine(host: HTMLElement): FragmentEngine {
     fitCanvas(canvas, 2, scale);
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
-    if (playing) { time += dt; frame++; }
+    if (playing) { time += dt * speed; if (loop > 0) time %= loop; frame++; }
     readAudio();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     draw(canvas.width, canvas.height);
@@ -104,6 +110,8 @@ export function createEngine(host: HTMLElement): FragmentEngine {
       return null;
     },
     setUniforms(v) { uniforms = v; },
+    setColors(c) { colors = c; },
+    setClock(sp, lp) { speed = sp; loop = lp; if (loop > 0) time %= loop; },
     setPalette(id) { pal = getPalette(id); },
     setPlaying(on) { playing = on; },
     setScale(s) { scale = s; },

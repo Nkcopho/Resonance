@@ -42,12 +42,25 @@ export interface Settings {
   varyAngle: number;
   seedKind: SeedKind;
   seed: number;
+  /** share of the plate seeded (spots and noise) */
+  density: number;
+  /** seed cells across the plate's height (spots and noise) */
+  seedScale: number;
+  /** feed swings by this fraction over time, 0 = steady */
+  drift: number;
+  /** drift cycles per 10,000 steps */
+  driftRate: number;
   pal: string;
   look: Look;
   accent: number;
   invert: boolean;
   /** contour threshold / smooth contrast centre */
   level: number;
+  /** edge softness for the smooth look */
+  soft: number;
+  /** relief light direction (degrees) and height */
+  light: number;
+  depth: number;
   brush: number;
 }
 
@@ -63,11 +76,18 @@ export const DEFAULTS: Settings = {
   varyAngle: 90,
   seedKind: 'spots',
   seed: 20261215,
+  density: 0.22,
+  seedScale: 10,
+  drift: 0,
+  driftRate: 1,
   pal: 'paper',
   look: 'smooth',
   accent: 0.6,
   invert: false,
   level: 0.25,
+  soft: 0.12,
+  light: 130,
+  depth: 9,
   brush: 18,
 };
 
@@ -87,6 +107,13 @@ export function sanitize(v: unknown): Settings {
   s.level = clamp(s.level, 0.05, 0.45);
   s.accent = clamp(s.accent, 0, 1);
   s.brush = clamp(s.brush, 2, 80);
+  s.density = clamp(s.density, 0.03, 0.7);
+  s.seedScale = clamp(s.seedScale, 3, 40);
+  s.drift = clamp(s.drift, 0, 0.4);
+  s.driftRate = clamp(s.driftRate, 0.1, 5);
+  s.soft = clamp(s.soft, 0.01, 0.3);
+  s.light = clamp(s.light, 0, 360);
+  s.depth = clamp(s.depth, 1, 30);
   if (!SEEDS.includes(s.seedKind)) s.seedKind = 'spots';
   if (!LOOKS.includes(s.look)) s.look = 'smooth';
   if (!PRESETS.some((p) => p.id === s.preset)) s.preset = 'custom';

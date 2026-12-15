@@ -85,7 +85,7 @@ export default function PendulaApp() {
 
   const pick = (id: string) => {
     const p = PRESETS.find((x) => x.id === id)!;
-    setS((cur) => sanitize({ ...DEFAULTS, pal: cur.pal, weight: cur.weight, alpha: cur.alpha, gradient: cur.gradient, ...p.s, preset: id }));
+    setS((cur) => sanitize({ ...DEFAULTS, pal: cur.pal, weight: cur.weight, alpha: cur.alpha, gradient: cur.gradient, fade: cur.fade, ...p.s, preset: id }));
     setTimeout(() => eng.current?.swing(2400), 0);
   };
   const shuffle = () => {
@@ -187,7 +187,8 @@ export default function PendulaApp() {
       <Slider label="Harmonics" value={s.waves.harm} min={1} max={8} step={1} onChange={(v) => update({ waves: { ...s.waves, harm: v } })} />
       <Slider label="Phase drift" value={s.waves.drift} min={-0.5} max={0.5} step={0.001} onChange={(v) => update({ waves: { ...s.waves, drift: v } })} format={(v) => v.toFixed(3)} hint="How far each line's wave shifts from the one above. Small values make moiré." />
       <Slider label="Noise" value={s.waves.noise} min={0} max={1} step={0.01} onChange={(v) => update({ waves: { ...s.waves, noise: v } })} />
-      <Switch label="Fade at the edges" checked={s.waves.env} onChange={(v) => update({ waves: { ...s.waves, env: v } })} />
+      <Switch label="Rings" checked={s.waves.rings} onChange={(v) => update({ waves: { ...s.waves, rings: v } })} />
+      <Switch label={s.waves.rings ? 'Calmer at the centre' : 'Fade at the edges'} checked={s.waves.env} onChange={(v) => update({ waves: { ...s.waves, env: v } })} />
     </Panel>
   ) : (
     <>
@@ -206,6 +207,7 @@ export default function PendulaApp() {
       ) : null}
       <Panel title="Time" icon={<IconSliders />}>
         <Slider label="Swing time" value={s.duration} min={1} max={500} step={1} onChange={(v) => update({ duration: v })} format={(v) => (s.mode === 'lissajous' && v <= 1 ? 'loop' : `${Math.round(v)} s`)} hint={s.mode === 'lissajous' ? 'At 1, one closed loop. Longer traces show detuned drift.' : 'How long the pen draws while the swing dies away.'} />
+        {s.mode === 'lissajous' && s.duration <= 1 ? null : <Slider label="Pen down at" value={s.form.start} min={0} max={Math.max(1, Math.round(s.duration * 0.9))} step={1} onChange={(v) => update({ form: { ...s.form, start: v } })} format={(v) => (v ? `${Math.round(v)} s` : 'Start')} hint="Skip the wild first swings and draw only the calmer tail." />}
       </Panel>
     </>
   );
@@ -242,11 +244,18 @@ export default function PendulaApp() {
               <Segmented<Mode> value={s.mode} onChange={(mode) => update({ mode })} label="Mode" options={MODES} />
             </div>
             {pendulums}
+            <Panel title="Form" icon={<IconSliders />} extra={<Button size="sm" variant="text" onClick={() => update({ form: { rotate: 0, stretch: 1, copies: 1, shrink: 0, start: s.form.start } })}>Reset</Button>}>
+              <Slider label="Rotate" value={s.form.rotate} min={-180} max={180} step={1} onChange={(v) => update({ form: { ...s.form, rotate: v } })} format={(v) => `${Math.round(v)}°`} />
+              <Slider label="Stretch" value={s.form.stretch} min={0.2} max={5} step={0.01} onChange={(v) => update({ form: { ...s.form, stretch: v } })} format={(v) => `${v.toFixed(2)}×`} hint="Wider than tall above 1, taller below." />
+              <Slider label="Copies" value={s.form.copies} min={1} max={24} step={1} onChange={(v) => update({ form: { ...s.form, copies: v } })} hint="Repeats the drawing turned around the centre, like a spirograph." />
+              {s.form.copies > 1 ? <Slider label="Each copy smaller" value={s.form.shrink} min={0} max={0.95} step={0.01} onChange={(v) => update({ form: { ...s.form, shrink: v } })} format={(v) => `${Math.round(v * 100)}%`} /> : null}
+            </Panel>
             <Panel title="Line" icon={<IconPalette />}>
               <PaletteSwatches value={s.pal} onChange={(pal) => style({ pal })} />
               <Slider label="Weight" value={s.weight} min={0.2} max={4} step={0.05} onChange={(v) => style({ weight: v })} />
               <Slider label="Opacity" value={s.alpha} min={0.05} max={1} step={0.01} onChange={(v) => style({ alpha: v })} hint="Low opacity shows where the pen passes most." />
               <Slider label="Ink to accent" value={s.gradient} min={0} max={1} step={0.01} onChange={(v) => style({ gradient: v })} hint="Colour shifts along the line, from first stroke to last. Screen only: the plotter SVG is one pen." />
+              <Slider label="Pen running dry" value={s.fade} min={0} max={1} step={0.01} onChange={(v) => style({ fade: v })} format={(v) => (v ? `${Math.round(v * 100)}%` : 'Off')} hint="The line fades from first stroke to last." />
             </Panel>
           </>
         ),

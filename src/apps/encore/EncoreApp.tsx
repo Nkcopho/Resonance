@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createEngine, type EncoreEngine } from './engine';
-import { DEFAULTS, PARAMS, SCENES, sanitize, type ParamKey, type SceneId, type Settings } from './state';
+import { DEFAULTS, PARAMS, PARAM_GROUPS, SCENES, sanitize, type ParamKey, type SceneId, type Settings } from './state';
 import { ShellGroup, ShellItem, ToolShell } from '../../suite/ToolShell';
 import { ExportDialog, PaletteSwatches, clock } from '../../suite/ToolWidgets';
 import { useToolCommands } from '../../suite/commands';
@@ -313,20 +313,22 @@ export default function EncoreApp() {
         sub: scene.blurb,
         content: (
           <>
-            <Panel title="Controls" icon={<IconSliders />} extra={<Button size="sm" variant="text" onClick={() => setS((cur) => ({ ...cur, p: DEFAULTS.p }))} tip="Back to defaults">Reset</Button>}>
-              {PARAMS.map((d) => (
-                <Slider
-                  key={d.key}
-                  label={`${d.key === 'shape' ? scene.shape : d.label}${maps[d.key] ? ' ·' : ''}`}
-                  value={s.p[d.key]}
-                  min={d.min}
-                  max={d.max}
-                  step={d.step}
-                  onChange={(v) => setP(d.key, v)}
-                  hint={maps[d.key] ? `Follows ${midiLabel(maps[d.key]!)}` : d.hint}
-                />
-              ))}
-            </Panel>
+            {PARAM_GROUPS.map((grp, gi) => (
+              <Panel key={grp} title={grp} icon={<IconSliders />} extra={gi === 0 ? <Button size="sm" variant="text" onClick={() => setS((cur) => ({ ...cur, p: DEFAULTS.p }))} tip="Every control back to its default">Reset all</Button> : undefined}>
+                {PARAMS.filter((d) => d.group === grp).map((d) => (
+                  <Slider
+                    key={d.key}
+                    label={`${d.key === 'shape' ? scene.shape : d.label}${maps[d.key] ? ' ·' : ''}`}
+                    value={s.p[d.key]}
+                    min={d.min}
+                    max={d.max}
+                    step={d.step}
+                    onChange={(v) => setP(d.key, v)}
+                    hint={maps[d.key] ? `Follows ${midiLabel(maps[d.key]!)}` : d.hint}
+                  />
+                ))}
+              </Panel>
+            ))}
             {midiPanel}
             <Panel title="Colour" icon={<IconPalette />}>
               <PaletteSwatches value={s.pal} onChange={(pal) => setS((cur) => ({ ...cur, pal }))} />
