@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createEngine, type EncoreEngine } from './engine';
 import { ColourFxControls } from '../../suite/ColourFx';
-import { DEFAULTS, LOOKS, LOOK_KEYS, PARAMS, PARAM_GROUPS, SCENES, sanitize, type ParamKey, type SceneId, type Settings } from './state';
+import { DEFAULTS, LOOKS, LOOK_KEYS, MOD_SOURCES, PARAMS, type Mod, type ModSrc, type Params, PARAM_GROUPS, SCENES, sanitize, type ParamKey, type SceneId, type Settings } from './state';
 import { ShellGroup, ShellItem, ToolShell } from '../../suite/ToolShell';
 import { ExportDialog, PaletteSwatches, clock } from '../../suite/ToolWidgets';
 import { useToolCommands } from '../../suite/commands';
@@ -51,6 +51,8 @@ export default function EncoreApp() {
   const [rec, setRec] = useState<Recording | null>(null);
   const [recMs, setRecMs] = useState(0);
   const [meter, setMeter] = useState<number[]>(() => new Array(16).fill(0));
+  const [bandsNow, setBandsNow] = useState<number[]>(() => new Array(6).fill(0));
+  const [liveP, setLiveP] = useState<Params | null>(null);
   const [fps, setFps] = useState(0);
   const [lastMidi, setLastMidi] = useState('');
 
@@ -58,6 +60,7 @@ export default function EncoreApp() {
   const eng = useRef<EncoreEngine | null>(null);
   const sRef = useRef(s);
   sRef.current = s;
+  const setMod = (k: ParamKey, m: Mod | null) => setS((cur) => { const mods = { ...cur.mods }; if (m) mods[k] = m; else delete mods[k]; return { ...cur, mods }; });
   const setP = useCallback((key: ParamKey, v: number) => setS((cur) => ({ ...cur, p: { ...cur.p, [key]: v } })), []);
   const setScene = useCallback((scene: SceneId) => setS((cur) => ({ ...cur, scene })), []);
 
@@ -82,6 +85,8 @@ export default function EncoreApp() {
       const f = eng.current?.features();
       if (!f) return;
       setMeter(Array.from({ length: 16 }, (_, i) => f.spec[Math.floor(i * 7)]));
+      setBandsNow([f.bass, f.mid, f.treble, f.pulse, f.snare, f.hat]);
+      if (Object.keys(sRef.current.mods).length) setLiveP(eng.current?.live() ? { ...eng.current.live()! } : null);
       setFps(eng.current?.fps() ?? 0);
     }, 80);
     return () => clearInterval(t);
@@ -300,11 +305,20 @@ export default function EncoreApp() {
               {SCENES.map((x, i) => <ShellItem key={x.id} on={s.scene === x.id} code={sceneKey(i)} name={x.name} blurb={x.blurb} onClick={() => setScene(x.id)} />)}
             </ShellGroup>
             <ShellGroup title="Feedback looks">
-              {LOOKS.map((l) => <ShellItem key={l.id} on={false} name={l.name} blurb={l.blurb} onClick={() => setS((cur) => ({ ...cur, p: { ...cur.p, ...Object.fromEntries(LOOK_KEYS.map((k) => [k, DEFAULTS.p[k]])), ...l.p }, fx: { ...DEFAULTS.fx, ...l.fx } }))} />)}
+              {LOOKS.map((l) => <ShellItem key={l.id} on={false} name={l.name} blurb={l.blurb} onClick={() => setS((cur) => ({ ...cur, p: { ...cur.p, ...Object.fromEntries(LOOK_KEYS.map((k) => [k, DEFAULTS.p[k]])), ...l.p }, fx: { ...DEFAULTS.fx, ...l.fx }, mods: l.mods ?? {} }))} />)}
             </ShellGroup>
             <ShellGroup title="Sound">
               <div className="tshell-meter" aria-hidden="true" style={{ padding: '0 8px' }}>
                 {meter.map((v, i) => <i key={i} className={v > 0.75 ? 'hot' : undefined} style={{ height: `${Math.max(4, v * 100)}%` }} />)}
+              </div>
+              <div className="en-bands" aria-hidden="true">
+                {['Bass', 'Mid', 'High'].map((n, i) => (
+                  <div key={n} className="en-band">
+                    <span>{n}</span>
+                    <i><b style={{ width: `${Math.round(Math.min(1, bandsNow[i]) * 100)}%` }} /></i>
+                    <em className={bandsNow[i + 3] > 0.5 ? 'on' : undefined} title={['Kick', 'Snare', 'Hat'][i]} />
+                  </div>
+                ))}
               </div>
               <p className="t-tertiary t-sm" style={{ padding: '0 8px', margin: 0 }}>
                 {source === 'mic' ? 'Listening to the microphone.' : source === 'file' ? `Playing ${fileName}. Drop another file on the stage to switch.` : 'Demo signal: a 120 bpm pattern, no sound. Pick Mic or File, or drop an audio file on the stage.'}
@@ -312,7 +326,7 @@ export default function EncoreApp() {
             </ShellGroup>
           </div>
         ),
-        foot: <><span className="kbd">1</span>–<span className="kbd">6</span> scenes · <span className="kbd">F</span> flash · <span className="kbd">P</span> perform</>,
+        foot: <><span className="kbd">1</span>–<span className="kbd">0</span> scenes · <span className="kbd">F</span> flash · <span className="kbd">P</span> perform</>,
       }}
       right={{
         label: 'Controls',
@@ -321,19 +335,44 @@ export default function EncoreApp() {
         content: (
           <>
             {PARAM_GROUPS.map((grp, gi) => (
-              <Panel key={grp} title={grp} icon={<IconSliders />} extra={gi === 0 ? <Button size="sm" variant="text" onClick={() => setS((cur) => ({ ...cur, p: DEFAULTS.p }))} tip="Every control back to its default">Reset all</Button> : undefined}>
-                {PARAMS.filter((d) => d.group === grp).map((d) => (
-                  <Slider
-                    key={d.key}
-                    label={`${d.key === 'shape' ? scene.shape : d.label}${maps[d.key] ? ' ·' : ''}`}
-                    value={s.p[d.key]}
-                    min={d.min}
-                    max={d.max}
-                    step={d.step}
-                    onChange={(v) => setP(d.key, v)}
-                    hint={maps[d.key] ? `Follows ${midiLabel(maps[d.key]!)}` : d.hint}
-                  />
-                ))}
+              <Panel key={grp} title={grp} icon={<IconSliders />} extra={gi === 0 ? <Button size="sm" variant="text" onClick={() => setS((cur) => ({ ...cur, p: DEFAULTS.p }))} tip="Every control back to its default">Reset all</Button> : grp === 'Feedback' && Object.keys(s.mods).length ? <Button size="sm" variant="text" onClick={() => setS((cur) => ({ ...cur, mods: {} }))} tip="Stop every control following the sound">Clear routing</Button> : undefined}>
+                {PARAMS.filter((d) => d.group === grp).map((d) => {
+                  const m = s.mods[d.key];
+                  const lv = m && liveP ? (liveP[d.key] - d.min) / (d.max - d.min) : 0;
+                  return (
+                    <div key={d.key} className={`en-param${m ? ' modded' : ''}`}>
+                      <Slider
+                        label={`${d.key === 'shape' ? scene.shape : d.label}${maps[d.key] ? ' ·' : ''}`}
+                        value={s.p[d.key]}
+                        min={d.min}
+                        max={d.max}
+                        step={d.step}
+                        onChange={(v) => setP(d.key, v)}
+                        hint={m ? undefined : maps[d.key] ? `Follows ${midiLabel(maps[d.key]!)}` : d.hint}
+                      />
+                      <button type="button" className={`en-mod-btn${m ? ' on' : ''}`} aria-pressed={!!m} title={m ? 'Stop following the sound' : 'Make this follow a band or a hit'} onClick={() => setMod(d.key, m ? null : { src: grp === 'Post' ? 'kick' : 'bass', amt: 0.3 })}>
+                        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M1 8c1.5-4 3-4 4.5 0s3 4 4.5 0 3-4 4.5 0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+                      </button>
+                      {m ? (
+                        <div className="en-mod">
+                          <select className="select" value={m.src} aria-label="Follows" onChange={(e) => setMod(d.key, { ...m, src: e.target.value as ModSrc })}>
+                            {MOD_SOURCES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                          </select>
+                          <input type="range" min={-1} max={1} step={0.01} value={m.amt} aria-label="Amount" onChange={(e) => setMod(d.key, { ...m, amt: Number(e.target.value) })} />
+                          <span className="en-mod-amt t-mono">{m.amt > 0 ? '+' : ''}{Math.round(m.amt * 100)}%</span>
+                          <i className="en-mod-live" aria-hidden="true"><b style={{ left: `${Math.round(Math.min(1, Math.max(0, lv)) * 100)}%` }} /></i>
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+                {grp === 'Sound' ? (
+                  <>
+                    <Slider label="Bass up to" value={s.bands.low} min={40} max={600} step={5} onChange={(v) => setS((cur) => ({ ...cur, bands: { ...cur.bands, low: v, high: Math.max(cur.bands.high, v * 2) } }))} format={(v) => `${Math.round(v)} Hz`} hint="Kick drums and bass lines live below about 150 Hz." />
+                    <Slider label="Highs from" value={s.bands.high} min={800} max={12000} step={50} onChange={(v) => setS((cur) => ({ ...cur, bands: { ...cur.bands, high: Math.max(v, cur.bands.low * 2) } }))} format={(v) => (v >= 1000 ? `${(v / 1000).toFixed(1)} kHz` : `${Math.round(v)} Hz`)} hint="Hats and cymbals sit above about 5 kHz. Mid is everything in between." />
+                    <Switch label="Auto-level bands" checked={s.bands.auto} onChange={(auto) => setS((cur) => ({ ...cur, bands: { ...cur.bands, auto } }))} hint="Each band is scaled to its own recent peak, so quiet highs move things as clearly as loud bass." />
+                  </>
+                ) : null}
               </Panel>
             ))}
             {midiPanel}

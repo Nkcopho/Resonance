@@ -115,12 +115,32 @@ export const PARAMS: { key: ParamKey; group: ParamGroup; label: string; min: num
   { key: 'strobe', group: 'Sound', label: 'Beat strobe', min: 0, max: 1, step: 0.01, hint: 'The background flashes the accent on each beat.' },
 ];
 
+/** what a control can follow */
+export type ModSrc = 'bass' | 'mid' | 'treble' | 'level' | 'kick' | 'snare' | 'hat';
+export const MOD_SOURCES: { value: ModSrc; label: string }[] = [
+  { value: 'bass', label: 'Bass' },
+  { value: 'mid', label: 'Mid' },
+  { value: 'treble', label: 'High' },
+  { value: 'level', label: 'Level' },
+  { value: 'kick', label: 'Kick hit' },
+  { value: 'snare', label: 'Snare hit' },
+  { value: 'hat', label: 'Hat hit' },
+];
+export interface Mod { src: ModSrc; /** −1..1 of the control's full range */ amt: number }
+export type Mods = Partial<Record<ParamKey, Mod>>;
+
+export interface Bands { low: number; high: number; auto: boolean }
+
 export interface Settings {
   scene: SceneId;
   pal: string;
   p: Params;
   /** shared colour effects (mode, hue, shift, spin) */
   fx: ColourFx;
+  /** controls that follow a band or a hit */
+  mods: Mods;
+  /** where bass ends and highs begin, and auto-level */
+  bands: Bands;
 }
 
 export const DEFAULTS: Settings = {
@@ -128,6 +148,8 @@ export const DEFAULTS: Settings = {
   pal: 'noir',
   p: { gain: 1, trails: 0.7, zoom: 0.25, spin: 0.1, sym: 2, shape: 0.5, accent: 0.5, weight: 1.6, size: 1, turn: 0, smooth: 0.3, sens: 0.5, strobe: 0, hueDrift: 0, warp: 0, blur: 0, split: 0, mirror: 0, flow: 0, driftX: 0, driftY: 0, tint: 0, bloom: 0, pixel: 0, poster: 0, sat: 1, invert: 0, shake: 0, scan: 0, vignette: 0, grain: 0 },
   fx: FX_DEFAULT,
+  mods: {},
+  bands: { low: 160, high: 4000, auto: true },
 };
 
 export function sanitize(v: unknown): Settings {
@@ -136,6 +158,17 @@ export function sanitize(v: unknown): Settings {
   for (const d of PARAMS) s.p[d.key] = clamp(s.p[d.key], d.min, d.max);
   s.p.sym = Math.round(s.p.sym);
   s.fx = sanitizeFx(s.fx);
+  const raw = (v && typeof v === 'object' ? (v as { mods?: unknown }).mods : null) as Record<string, unknown> | null;
+  const mods: Mods = {};
+  if (raw && typeof raw === 'object') {
+    for (const d of PARAMS) {
+      const m = raw[d.key] as Partial<Mod> | undefined;
+      if (m && MOD_SOURCES.some((x) => x.value === m.src) && typeof m.amt === 'number' && Number.isFinite(m.amt)) mods[d.key] = { src: m.src!, amt: clamp(m.amt, -1, 1) };
+    }
+  }
+  s.mods = mods;
+  s.bands.low = clamp(s.bands.low, 40, 600);
+  s.bands.high = clamp(s.bands.high, Math.max(800, s.bands.low * 2), 12000);
   return s;
 }
 
@@ -143,7 +176,7 @@ export function sanitize(v: unknown): Settings {
 export const LOOK_KEYS = PARAMS.filter((d) => d.group === 'Feedback' || d.group === 'Post').map((d) => d.key);
 
 /** feedback looks: a starting point for the Feedback, Post and colour controls */
-export const LOOKS: { id: string; name: string; blurb: string; p: Partial<Params>; fx: Partial<ColourFx> }[] = [
+export const LOOKS: { id: string; name: string; blurb: string; p: Partial<Params>; fx: Partial<ColourFx>; mods?: Mods }[] = [
   { id: 'clean', name: 'Clean', blurb: 'Short trails, palette colours', p: { trails: 0.55, zoom: 0.15, spin: 0.05, hueDrift: 0, warp: 0, blur: 0, split: 0, mirror: 0, flow: 0, driftX: 0, driftY: 0, tint: 0, bloom: 0, pixel: 0, poster: 0, sat: 1, invert: 0, shake: 0, scan: 0, vignette: 0, grain: 0 }, fx: { mode: 'palette', spin: 0 } },
   { id: 'tunnel', name: 'Tunnel vision', blurb: 'Long trails rushing outward', p: { trails: 0.93, zoom: 0.7, spin: 0.2, hueDrift: 0.15, warp: 0, blur: 0.2, split: 0 }, fx: { mode: 'ramp', spin: 0.05 } },
   { id: 'liquid', name: 'Liquid', blurb: 'Trails ripple and melt with the bass', p: { trails: 0.9, zoom: 0.1, spin: -0.1, hueDrift: 0.1, warp: 0.8, blur: 0.5, split: 0 }, fx: { mode: 'spectrum', spin: 0.03 } },
@@ -153,5 +186,6 @@ export const LOOKS: { id: string; name: string; blurb: string; p: Partial<Params
   { id: 'neon', name: 'Neon', blurb: 'Saturated glow on black', p: { trails: 0.85, zoom: 0.2, spin: 0.05, bloom: 0.8, sat: 1.6, hueDrift: 0.1, tint: 0.4 }, fx: { mode: 'spectrum', spin: 0.08 } },
   { id: 'vhs', name: 'VHS', blurb: 'Scanlines, grain, colour bleed, a jolt on the beat', p: { trails: 0.8, zoom: 0.1, split: 0.5, scan: 0.6, grain: 0.5, vignette: 0.6, shake: 0.5, sat: 0.8, blur: 0.3 }, fx: { mode: 'palette', spin: 0 } },
   { id: 'arcade', name: 'Arcade', blurb: 'Chunky pixels in a few flat colours', p: { trails: 0.75, zoom: 0.3, spin: 0.1, pixel: 0.45, poster: 0.75, sat: 1.4, invert: 1 }, fx: { mode: 'spectrum', spin: 0.04 } },
+  { id: 'split', name: 'Split bands', blurb: 'Kick pumps the zoom, mids turn it, hats shift the hue, snares flare', p: { trails: 0.88, zoom: 0, spin: 0, hueDrift: 0, tint: 0.3, bloom: 0.15 }, fx: { mode: 'spectrum', spin: 0 }, mods: { zoom: { src: 'kick', amt: 0.6 }, spin: { src: 'mid', amt: 0.35 }, hueDrift: { src: 'hat', amt: 0.6 }, bloom: { src: 'snare', amt: 0.7 } } },
   { id: 'haze', name: 'Heat haze', blurb: 'Trails rise and ripple like air over a road', p: { trails: 0.93, zoom: 0, spin: 0, driftY: 0.7, warp: 0.5, flow: 0.3, blur: 0.4, tint: 0.5 }, fx: { mode: 'ramp', spin: 0.02 } },
 ];

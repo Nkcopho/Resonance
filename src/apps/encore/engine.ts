@@ -11,12 +11,13 @@ import { getPalette, withAlpha, type Palette } from '../../shared/palettes';
 import { fxPalette, makeRamp, rgbCss, rgbHex, type Ramp } from '../../shared/colour';
 import { createGL, FULLSCREEN_VS, hexToRgb, mustCompile } from '../../shared/gl';
 import { createAnalyser, type Features } from './analysis';
-import type { Params, SceneId, Settings } from './state';
+import { PARAMS, type Params, type SceneId, type Settings } from './state';
 
 interface Ctx { g: CanvasRenderingContext2D; w: number; h: number; f: Features; p: Params; pal: Palette; t: number; dpr: number; flash: number; ramp: Ramp | null }
 type Scene = (c: Ctx) => void;
 
 const TAU = Math.PI * 2;
+const RANGE = Object.fromEntries(PARAMS.map((d) => [d.key, d])) as Record<keyof Params, (typeof PARAMS)[number]>;
 /** stroke colour for something this loud: accent on peaks, or along the ramp when colour effects are on */
 const colour = (c: Ctx, hot: number) => (c.ramp ? rgbCss(c.ramp(Math.min(1, hot) * 0.5 + (hot > 1 - c.p.accent * 0.9 ? 0.5 : 0))) : hot > 1 - c.p.accent * 0.9 ? c.pal.accent : c.pal.ink);
 
@@ -517,6 +518,8 @@ export interface EncoreEngine {
   flash(): void;
   canvas(): HTMLCanvasElement;
   features(): Features;
+  /** the controls as last played, after modulation */
+  live(): Params | null;
   fps(): number;
   /** true when feedback runs on the GPU */
   gpu(): boolean;
@@ -537,6 +540,7 @@ export function createEngine(host: HTMLElement): EncoreEngine {
   let raf = 0, last = performance.now(), t0 = last;
   let flash = 0;
   let turn = 0;
+  let lastP: Params | null = null;
   let frames = 0, fpsAt = last, fps = 0;
 
   // ---- GPU feedback ----
@@ -592,8 +596,19 @@ export function createEngine(host: HTMLElement): EncoreEngine {
     const k60 = dt * 60; // per-frame rates are tuned at 60 fps
     last = now;
     const t = (now - t0) / 1000;
-    const p = s.p;
-    const f = analyser.update(t, dt, p.smooth, p.sens);
+    const f = analyser.update(t, dt, s.p.smooth, s.p.sens, s.bands);
+    // modulation: each routed control moves by amount × source across its range
+    let p = s.p;
+    const mods = Object.entries(s.mods);
+    if (mods.length) {
+      p = { ...s.p };
+      for (const [k, m] of mods) {
+        const d = RANGE[k as keyof Params];
+        if (!d || !m) continue;
+        const v = m.src === 'kick' ? f.pulse : m.src === 'snare' ? f.snare : m.src === 'hat' ? f.hat : m.src === 'level' ? Math.min(1, f.level * 2.5) : f[m.src];
+        p[k as keyof Params] = Math.min(d.max, Math.max(d.min, p[k as keyof Params] + m.amt * v * (d.max - d.min)));
+      }
+    }
     if (f.beat && p.strobe > 0) flash = Math.max(flash, p.strobe);
     const fx = s.fx;
     const base = getPalette(s.pal);
@@ -623,6 +638,7 @@ export function createEngine(host: HTMLElement): EncoreEngine {
         g.globalAlpha = 1;
       }
     }
+    lastP = p;
     turn += p.turn * dt * 0.8;
     const target2d = gl ? lg : g2!;
     target2d.save();
@@ -710,6 +726,7 @@ export function createEngine(host: HTMLElement): EncoreEngine {
     flash() { flash = 1; },
     canvas: () => canvas,
     features: () => analyser.features,
+    live: () => lastP,
     fps: () => fps,
     gpu: () => !!gl,
     destroy() {

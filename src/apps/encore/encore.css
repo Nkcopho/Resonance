@@ -5,3 +5,24 @@
 .tshell-stage:fullscreen { padding: 0; }
 .tshell-stage:fullscreen .tshell-host { border-radius: 0; box-shadow: none; }
 .tshell-stage:fullscreen .tshell-status, .tshell-stage:fullscreen .tshell-hint { display: none; }
+
+/* audio routing: a wave button on each control, then source + amount */
+.en-param { position: relative; }
+.en-mod-btn { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 22px; height: 20px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--c-text-quaternary, var(--c-text-tertiary)); cursor: pointer; opacity: 0.55; }
+.en-param:hover .en-mod-btn, .en-mod-btn:focus-visible { opacity: 1; }
+.en-mod-btn:hover { background: var(--c-fill-tertiary); color: var(--c-text); }
+.en-mod-btn.on { opacity: 1; color: var(--c-primary); background: var(--c-primary-bg, var(--c-fill-tertiary)); }
+.en-mod { display: grid; grid-template-columns: 92px 1fr 44px; grid-template-rows: auto 4px; align-items: center; gap: 4px 8px; margin: -4px 0 12px; padding: 6px 8px; border-radius: var(--radius-sm); background: var(--c-fill-quaternary, var(--c-fill-tertiary)); }
+.en-mod .select { height: 24px; padding: 0 4px; font-size: var(--fs-sm); }
+.en-mod input[type='range'] { width: 100%; accent-color: var(--c-primary); }
+.en-mod-amt { font-size: var(--fs-sm); color: var(--c-text-secondary); text-align: right; }
+.en-mod-live { grid-column: 1 / -1; position: relative; height: 4px; border-radius: 2px; background: var(--c-fill-secondary, var(--c-border-secondary)); }
+.en-mod-live b { position: absolute; top: -1px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--c-primary); transition: left 80ms linear; }
+
+/* band meters in the Sound list */
+.en-bands { display: grid; gap: 6px; padding: 4px 8px 10px; }
+.en-band { display: grid; grid-template-columns: 36px 1fr 10px; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--c-text-secondary); }
+.en-band i { height: 6px; border-radius: 3px; background: var(--c-fill-tertiary); overflow: hidden; }
+.en-band b { display: block; height: 100%; background: var(--c-primary); transition: width 80ms linear; }
+.en-band em { width: 8px; height: 8px; border-radius: 50%; background: var(--c-fill-secondary, var(--c-border)); }
+.en-band em.on { background: var(--c-error, #ff4d4f); box-shadow: 0 0 6px var(--c-error, #ff4d4f); }
