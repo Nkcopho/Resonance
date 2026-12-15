@@ -133,6 +133,14 @@ class AudioBus {
     this.status = 'off';
   }
 
+  /** the mic's input: 'live', 'muted' (the device stopped sending for now), 'ended' (unplugged or revoked), or 'none' */
+  micHealth(): 'live' | 'muted' | 'ended' | 'none' {
+    const tr = this.stream?.getAudioTracks()[0];
+    if (!tr) return 'none';
+    if (tr.readyState === 'ended') return 'ended';
+    return tr.muted ? 'muted' : 'live';
+  }
+
   /** fills `freq` (0..255 spectrum) and `wave` (0..255 time domain); false when no live mic */
   sampleInto(freq: Uint8Array<ArrayBuffer>, wave: Uint8Array<ArrayBuffer>): boolean {
     if (!this.analyser || (this.status !== 'mic' && this.status !== 'file')) return false;

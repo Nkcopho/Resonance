@@ -728,7 +728,7 @@ const SHOW = HEAD + `
 uniform sampler2D uImg;
 uniform vec2 uRes;
 uniform vec3 uBg, uFlashCol;
-uniform float uFlash, uTime, uPulse, uBloom, uPixel, uPoster, uSat, uInvert, uShake, uScan, uVignette, uGrain;
+uniform float uFlash, uTime, uPulse, uBloom, uPixel, uPoster, uSat, uInvert, uShake, uScan, uVignette, uGrain, uMaster;
 float hash(vec2 p) { p = fract(p * vec2(443.897, 441.423)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
 vec3 comp(vec2 uv) { vec4 c = texture(uImg, uv); return c.rgb + uBg * (1.0 - clamp(c.a, 0.0, 1.0)); }
 void main() {
@@ -761,7 +761,7 @@ void main() {
   if (uScan > 0.0) col *= 1.0 - uScan * 0.4 * step(1.5, mod(gl_FragCoord.y, 3.0));
   if (uVignette > 0.0) col *= 1.0 - uVignette * smoothstep(0.35, 0.95, length((vUv - 0.5) * vec2(1.25, 1.0)));
   if (uGrain > 0.0) col += (hash(gl_FragCoord.xy + fract(uTime) * 97.0) - 0.5) * uGrain * 0.2;
-  o = vec4(clamp(col, 0.0, 1.0), 1.0);
+  o = vec4(clamp(col, 0.0, 1.0) * uMaster, 1.0);
 }`;
 
 export interface EncoreEngine {
@@ -774,7 +774,30 @@ export interface EncoreEngine {
   fps(): number;
   /** true when feedback runs on the GPU */
   gpu(): boolean;
+  /** render at this size (an output window) and hand each frame to draw; null to follow the stage */
+  setOutput(o: { w: number; h: number; draw: (c: HTMLCanvasElement) => void } | null): void;
+  /** no source: the picture settles instead of following the demo signal */
+  setSilent(on: boolean): void;
+  /** fade the output to black, or back; returns the new state */
+  blackout(on?: boolean): boolean;
+  /** clear the feedback buffers and any flash: a clean picture this frame */
+  panic(): void;
+  /** a tap on the tempo; returns the tapped bpm once there are two taps */
+  tap(): number | null;
+  /** the next beat is the first of a bar */
+  resync(): void;
+  clock(): Clock;
+  /** render scale the performance guard has settled on, 0.5..1 */
+  quality(): number;
   destroy(): void;
+}
+
+export interface Clock {
+  /** bpm estimated from recent kicks, 0 when unsure */
+  detected: number;
+  /** beat in the bar, 1..4, and bar number from the start of the count */
+  beat: number;
+  bar: number;
 }
 
 interface FbTarget { tex: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number }
@@ -793,6 +816,27 @@ export function createEngine(host: HTMLElement): EncoreEngine {
   let turn = 0;
   let lastP: Params | null = null;
   let frames = 0, fpsAt = last, fps = 0;
+  // show controls
+  let output: { w: number; h: number; draw: (c: HTMLCanvasElement) => void } | null = null;
+  let silent = false;
+  let master = 1, masterTo = 1;
+  let scale = 1, goodSecs = 0;
+  // tempo
+  let anchor = 0, lastN = Number.NaN, gridPulse = 0, kickN = 0, beatNow = 0, barNow = 0;
+  const kicks: number[] = [];
+  let taps: number[] = [];
+  const now$ = () => Math.max(0, (performance.now() - t0) / 1000);
+  const detect = () => {
+    if (kicks.length < 5) return 0;
+    const iv: number[] = [];
+    for (let i = 1; i < kicks.length; i++) { const d = kicks[i] - kicks[i - 1]; if (d > 0.25 && d < 1.5) iv.push(d); }
+    if (iv.length < 4) return 0;
+    iv.sort((a, b) => a - b);
+    let bpm = 60 / iv[Math.floor(iv.length / 2)];
+    while (bpm < 80) bpm *= 2;
+    while (bpm > 170) bpm /= 2;
+    return Math.round(bpm * 2) / 2;
+  };
 
   // ---- GPU feedback ----
   const gl = glc?.gl ?? null;
@@ -839,7 +883,11 @@ export function createEngine(host: HTMLElement): EncoreEngine {
     raf = requestAnimationFrame(frame);
     if (!s) return;
     const dpr = Math.min(1.5, window.devicePixelRatio || 1);
-    const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+    // an output window sets the size (capped near 1440p); the guard scales it down when frames run late
+    const capK = output ? Math.min(1, Math.sqrt((2560 * 1440) / (output.w * output.h))) : 1;
+    const bw = output ? output.w * capK : canvas.clientWidth * dpr, bh = output ? output.h * capK : canvas.clientHeight * dpr;
+    const w = Math.max(2, Math.round(bw * scale)), h = Math.max(2, Math.round(bh * scale));
+    if (!canvas.clientWidth && !output) return;
     if (!w || !h) return;
     const resized = w !== canvas.width || h !== canvas.height;
     if (resized) { canvas.width = layer.width = buf.width = w; canvas.height = layer.height = buf.height = h; }
@@ -848,7 +896,28 @@ export function createEngine(host: HTMLElement): EncoreEngine {
     const k60 = dt * 60; // per-frame rates are tuned at 60 fps
     last = now;
     const t = Math.max(0, (now - t0) / 1000);
-    const f = analyser.update(t, dt, s.p.smooth, s.p.sens, s.bands);
+    const f = analyser.update(t, dt, s.p.smooth, s.p.sens, s.bands, silent);
+    // tempo: remember kicks for the estimate; when locked, kicks and bars come from the clock
+    if (f.beat) { kicks.push(t); if (kicks.length > 24) kicks.shift(); }
+    if (s.tempo.lock) {
+      const n = Math.floor((t - anchor) / (60 / s.tempo.bpm));
+      const hit = n !== lastN;
+      lastN = n;
+      gridPulse = hit ? 1 : Math.max(0, gridPulse - dt * 3.5);
+      f.beat = hit;
+      f.pulse = gridPulse;
+      const k = ((n % 4) + 4) % 4;
+      if (hit && k === 0) f.bar = 1;
+      beatNow = k + 1;
+      barNow = Math.floor(n / 4) + 1;
+    } else if (f.beat) {
+      const k = kickN++ % 4;
+      if (k === 0) f.bar = 1;
+      beatNow = k + 1;
+      barNow = Math.floor((kickN - 1) / 4) + 1;
+    }
+    master += (masterTo - master) * Math.min(1, dt * 8);
+    if (Math.abs(masterTo - master) < 0.002) master = masterTo;
     // modulation: each routed control moves by amount × source across its range
     let p = s.p;
     const mods = Object.entries(s.mods);
@@ -955,6 +1024,7 @@ export function createEngine(host: HTMLElement): EncoreEngine {
       gl.uniform1f(V('uScan'), p.scan);
       gl.uniform1f(V('uVignette'), p.vignette);
       gl.uniform1f(V('uGrain'), p.grain);
+      gl.uniform1f(V('uMaster'), master);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, w, h);
       glc!.quad();
@@ -966,10 +1036,21 @@ export function createEngine(host: HTMLElement): EncoreEngine {
         g2.globalAlpha = 1;
       }
       bg2!.drawImage(canvas, 0, 0);
+      if (master < 1) { g2.globalAlpha = 1 - master; g2.fillStyle = '#000'; g2.fillRect(0, 0, w, h); g2.globalAlpha = 1; }
     }
+    output?.draw(canvas);
     flash = Math.max(0, flash - dt * 4);
     frames++;
-    if (now - fpsAt > 500) { fps = Math.round((frames * 1000) / (now - fpsAt)); frames = 0; fpsAt = now; }
+    if (now - fpsAt > 1000) {
+      fps = Math.round((frames * 1000) / (now - fpsAt));
+      frames = 0; fpsAt = now;
+      // performance guard: step the resolution down fast when frames run late, back up slowly
+      if (s.guard && document.visibilityState === 'visible' && now - t0 > 3000) {
+        if (fps < 45 && scale > 0.5) { scale = Math.max(0.5, scale * 0.85); goodSecs = 0; }
+        else if (fps >= 56 && scale < 1) { if (++goodSecs >= 4) { scale = Math.min(1, scale / 0.85); goodSecs = 0; } }
+        else goodSecs = 0;
+      } else if (!s.guard) scale = 1;
+    }
   };
   raf = requestAnimationFrame(frame);
 
@@ -981,6 +1062,30 @@ export function createEngine(host: HTMLElement): EncoreEngine {
     live: () => lastP,
     fps: () => fps,
     gpu: () => !!gl,
+    setOutput(o) { output = o; canvas.style.objectFit = o ? 'contain' : ''; },
+    setSilent(on) { silent = on; },
+    blackout(on) { masterTo = (on ?? masterTo > 0.5) ? 0 : 1; return masterTo === 0; },
+    panic() {
+      flash = 0;
+      masterTo = 1;
+      if (gl) { drop(A); drop(B); A = null; B = null; }
+      else if (bg2) bg2.clearRect(0, 0, buf.width, buf.height);
+    },
+    tap() {
+      const t = now$();
+      if (taps.length && t - taps[taps.length - 1] > 2) taps = [];
+      taps.push(t);
+      if (taps.length > 8) taps.shift();
+      if (taps.length < 2) return null;
+      const bpm = (60 * (taps.length - 1)) / (taps[taps.length - 1] - taps[0]);
+      // the first tap of the run is beat one
+      anchor = taps[0];
+      lastN = Number.NaN;
+      return Math.round(Math.min(220, Math.max(40, bpm)) * 10) / 10;
+    },
+    resync() { anchor = now$(); lastN = Number.NaN; kickN = 0; },
+    clock: () => ({ detected: detect(), beat: beatNow, bar: barNow }),
+    quality: () => scale,
     destroy() {
       cancelAnimationFrame(raf);
       if (gl) {

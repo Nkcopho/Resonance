@@ -124,7 +124,7 @@ export const PARAMS: { key: ParamKey; group: ParamGroup; label: string; min: num
 ];
 
 /** what a control can follow */
-export type ModSrc = 'bass' | 'mid' | 'treble' | 'level' | 'kick' | 'snare' | 'hat';
+export type ModSrc = 'bass' | 'mid' | 'treble' | 'level' | 'kick' | 'snare' | 'hat' | 'bar';
 export const MOD_SOURCES: { value: ModSrc; label: string }[] = [
   { value: 'bass', label: 'Bass' },
   { value: 'mid', label: 'Mid' },
@@ -133,11 +133,14 @@ export const MOD_SOURCES: { value: ModSrc; label: string }[] = [
   { value: 'kick', label: 'Kick hit' },
   { value: 'snare', label: 'Snare hit' },
   { value: 'hat', label: 'Hat hit' },
+  { value: 'bar', label: 'Bar (downbeat)' },
 ];
 export interface Mod { src: ModSrc; /** −1..1 of the control's full range */ amt: number }
 export type Mods = Partial<Record<ParamKey, Mod>>;
 
 export interface Bands { low: number; high: number; auto: boolean }
+/** a fixed tempo: when locked, kicks (and bars) come from the clock instead of the detector */
+export interface Tempo { bpm: number; lock: boolean }
 
 export interface Settings {
   scene: SceneId;
@@ -149,6 +152,9 @@ export interface Settings {
   mods: Mods;
   /** where bass ends and highs begin, and auto-level */
   bands: Bands;
+  tempo: Tempo;
+  /** drop the render resolution when the frame rate falls, and bring it back when it recovers */
+  guard: boolean;
 }
 
 export const DEFAULTS: Settings = {
@@ -158,6 +164,8 @@ export const DEFAULTS: Settings = {
   fx: FX_DEFAULT,
   mods: {},
   bands: { low: 160, high: 4000, auto: true },
+  tempo: { bpm: 120, lock: false },
+  guard: true,
 };
 
 export function sanitize(v: unknown): Settings {
@@ -177,6 +185,7 @@ export function sanitize(v: unknown): Settings {
   s.mods = mods;
   s.bands.low = clamp(s.bands.low, 40, 600);
   s.bands.high = clamp(s.bands.high, Math.max(800, s.bands.low * 2), 12000);
+  s.tempo.bpm = Math.round(clamp(s.tempo.bpm, 40, 220) * 10) / 10;
   return s;
 }
 

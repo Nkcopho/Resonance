@@ -27,6 +27,8 @@ export interface Features {
   /** 1 at a snare (mid onset) / hat (high onset), decaying */
   snare: number;
   hat: number;
+  /** 1 on the first beat of a bar (every fourth kick, or the tempo grid when locked), decaying */
+  bar: number;
   live: boolean;
 }
 
@@ -50,7 +52,7 @@ function follower() {
 export function createAnalyser() {
   const freq = new Uint8Array(512);
   const wave = new Uint8Array(1024);
-  const f: Features = { spec: new Float32Array(BANDS), wave: new Float32Array(512), level: 0, bass: 0, mid: 0, treble: 0, beat: false, pulse: 0, snare: 0, hat: 0, live: false };
+  const f: Features = { spec: new Float32Array(BANDS), wave: new Float32Array(512), level: 0, bass: 0, mid: 0, treble: 0, beat: false, pulse: 0, snare: 0, hat: 0, bar: 0, live: false };
   const hz = new Float32Array(BANDS);
   const fb = follower(), fm = follower(), ft = follower();
 
@@ -92,7 +94,7 @@ export function createAnalyser() {
 
   return {
     features: f,
-    update(t: number, dt: number, smooth = 0, sens = 0.5, bands: BandOpts = { low: 160, high: 4000, auto: true }): Features {
+    update(t: number, dt: number, smooth = 0, sens = 0.5, bands: BandOpts = { low: 160, high: 4000, auto: true }, silent = false): Features {
       const live = audioBus.sampleInto(freq, wave);
       f.live = live;
       if (live) {
@@ -109,6 +111,10 @@ export function createAnalyser() {
           f.spec[i] = v >= f.spec[i] ? v : f.spec[i] * smooth + v * (1 - smooth);
         }
         for (let i = 0; i < 512; i++) f.wave[i] = (wave[i * 2] - 128) / 128;
+      } else if (silent) {
+        // no source: everything settles to stillness
+        for (let i = 0; i < BANDS; i++) { if (!hz[i]) hz[i] = DEMO_HZ(i); f.spec[i] *= 0.85; }
+        for (let i = 0; i < 512; i++) f.wave[i] *= 0.85;
       } else demo(t);
       let sb = 0, nb = 0, sm = 0, nm = 0, st = 0, nt = 0, sa = 0;
       for (let i = 0; i < BANDS; i++) {
@@ -125,6 +131,7 @@ export function createAnalyser() {
       f.pulse = B.hit ? 1 : Math.max(0, f.pulse - dt * 3.5);
       f.snare = M.hit ? 1 : Math.max(0, f.snare - dt * 4.5);
       f.hat = T.hit ? 1 : Math.max(0, f.hat - dt * 7);
+      f.bar = Math.max(0, f.bar - dt * 2.5);
       return f;
     },
   };
