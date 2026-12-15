@@ -13,7 +13,7 @@ import { ExportDialog, PaletteSwatches, clock } from '../../suite/ToolWidgets';
 import { useToolCommands } from '../../suite/commands';
 import type { Command } from '../../ui/CommandPalette';
 import { Button, Panel, Segmented, Slider, Switch } from '../../ui/components';
-import { IconCode, IconFilm, IconImage, IconMic, IconPalette, IconPause, IconPlay, IconReset, IconSliders, IconTrash, IconUpload } from '../../ui/icons';
+import { IconClose, IconCode, IconFilm, IconImage, IconMic, IconPalette, IconPause, IconPlay, IconReset, IconSliders, IconTrash, IconUpload } from '../../ui/icons';
 import { PALETTES, getPalette } from '../../shared/palettes';
 import { useRoute } from '../../shared/router';
 import { toast } from '../../shared/toast';
@@ -50,7 +50,7 @@ function sanitize(v: unknown): Settings {
 }
 
 /** the textarea, with a line-number gutter that marks error lines */
-function Editor({ code, onChange, errors, onRun }: { code: string; onChange: (c: string) => void; errors: CompileError[]; onRun: () => void }) {
+function Editor({ code, onChange, errors, onRun, onHide }: { code: string; onChange: (c: string) => void; errors: CompileError[]; onRun: () => void; onHide: () => void }) {
   const gutter = useRef<HTMLDivElement>(null);
   const lines = code.split('\n').length;
   const bad = new Set(errors.map((e) => e.line));
@@ -71,6 +71,11 @@ function Editor({ code, onChange, errors, onRun }: { code: string; onChange: (c:
   };
   return (
     <div className="fr-editor">
+      <div className="fr-editor-bar">
+        <span>Code</span>
+        <button type="button" className="fr-editor-hide" title="Hide the code (E)" aria-label="Hide the code" onClick={onHide}><IconClose /></button>
+      </div>
+      <div className="fr-editor-body">
       <div className="fr-gutter" ref={gutter} aria-hidden="true">
         {Array.from({ length: lines }, (_, i) => <div key={i} className={bad.has(i + 1) ? 'bad' : undefined}>{i + 1}</div>)}
       </div>
@@ -89,6 +94,7 @@ function Editor({ code, onChange, errors, onRun }: { code: string; onChange: (c:
           {errors.slice(0, 4).map((e, i) => <div key={i}><b>{e.line ? `Line ${e.line}` : 'Error'}</b> {e.message}</div>)}
         </div>
       ) : null}
+      </div>
     </div>
   );
 }
@@ -259,7 +265,7 @@ export default function FragmentApp() {
       <Button variant="primary" icon={playing ? <IconPause /> : <IconPlay />} tip="Play or pause (Space)" onClick={() => setPlaying((p) => !p)}>{playing ? 'Pause' : 'Play'}</Button>
       <Button iconOnly icon={<IconReset />} tip="Restart time" onClick={() => eng.current?.restart()} />
       <span className="divider-v" />
-      <Button icon={<IconCode />} active={editorOpen} tip="Show the code (E)" onClick={() => setEditorOpen((o) => !o)}>Code</Button>
+      <Button icon={<IconCode />} active={editorOpen} tip={editorOpen ? 'Hide the code (E)' : 'Show the code (E)'} onClick={() => setEditorOpen((o) => !o)}>Code</Button>
       <Button variant="text" tip={`Save to My shaders (${modLabel} S)`} onClick={keep} className="hide-sm">Keep</Button>
       <span className="gap" />
       {errors.length ? <span className="fr-badge bad">{errors.length} error{errors.length > 1 ? 's' : ''}</span> : <span className="fr-badge">Compiled</span>}
@@ -284,7 +290,7 @@ export default function FragmentApp() {
       toolbar={toolbar}
       stageExtra={
         <>
-          {editorOpen ? <Editor code={s.code} onChange={setCode} errors={errors} onRun={runNow} /> : null}
+          {editorOpen ? <Editor code={s.code} onChange={setCode} errors={errors} onRun={runNow} onHide={() => setEditorOpen(false)} /> : null}
           {fatal ? <div className="tshell-hint" style={{ top: '40%' }}>Fragment needs WebGL2. {fatal}</div> : null}
         </>
       }
