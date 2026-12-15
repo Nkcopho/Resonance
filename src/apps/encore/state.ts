@@ -55,12 +55,31 @@ export interface Params {
   blur: number;
   /** trails split into red and blue, wider on beats */
   split: number;
+  /** kaleidoscope wedges in the feedback, 0–1 = off */
+  mirror: number;
+  /** trails drift along a swirling field */
+  flow: number;
+  /** trails slide sideways / up, −1..1 */
+  driftX: number;
+  driftY: number;
+  /** trails age toward the accent colour */
+  tint: number;
+  // post effects, on the final image
+  bloom: number;
+  pixel: number;
+  poster: number;
+  sat: number;
+  invert: number;
+  shake: number;
+  scan: number;
+  vignette: number;
+  grain: number;
 }
 
 export type ParamKey = keyof Params;
 
-export type ParamGroup = 'Scene' | 'Feedback' | 'Sound';
-export const PARAM_GROUPS: ParamGroup[] = ['Scene', 'Feedback', 'Sound'];
+export type ParamGroup = 'Scene' | 'Feedback' | 'Post' | 'Sound';
+export const PARAM_GROUPS: ParamGroup[] = ['Scene', 'Feedback', 'Post', 'Sound'];
 
 export const PARAMS: { key: ParamKey; group: ParamGroup; label: string; min: number; max: number; step: number; hint?: string }[] = [
   { key: 'gain', group: 'Sound', label: 'Reactivity', min: 0.2, max: 3, step: 0.01, hint: 'How hard the scene answers the sound.' },
@@ -71,6 +90,20 @@ export const PARAMS: { key: ParamKey; group: ParamGroup; label: string; min: num
   { key: 'warp', group: 'Feedback', label: 'Warp', min: 0, max: 1, step: 0.01, hint: 'Trails ripple, harder with the bass.' },
   { key: 'blur', group: 'Feedback', label: 'Smear', min: 0, max: 1, step: 0.01, hint: 'Trails soften into glow as they fade.' },
   { key: 'split', group: 'Feedback', label: 'RGB split', min: 0, max: 1, step: 0.01, hint: 'Trails separate into red and blue, wider on beats.' },
+  { key: 'mirror', group: 'Feedback', label: 'Kaleidoscope', min: 0, max: 12, step: 1, hint: 'Folds the trails into mirrored wedges. 0 or 1 is off.' },
+  { key: 'flow', group: 'Feedback', label: 'Flow', min: 0, max: 1, step: 0.01, hint: 'Trails drift along a swirling field, like smoke.' },
+  { key: 'driftX', group: 'Feedback', label: 'Drift sideways', min: -1, max: 1, step: 0.01 },
+  { key: 'driftY', group: 'Feedback', label: 'Drift up', min: -1, max: 1, step: 0.01, hint: 'Trails slide away, like rising heat.' },
+  { key: 'tint', group: 'Feedback', label: 'Trail tint', min: 0, max: 1, step: 0.01, hint: 'Trails age toward the accent colour. Gives hue drift something to turn on grey palettes.' },
+  { key: 'bloom', group: 'Post', label: 'Bloom', min: 0, max: 1, step: 0.01, hint: 'Ink glows into its surroundings.' },
+  { key: 'sat', group: 'Post', label: 'Saturation', min: 0, max: 2, step: 0.01 },
+  { key: 'poster', group: 'Post', label: 'Posterize', min: 0, max: 1, step: 0.01, hint: 'Fewer colour levels, flat bands.' },
+  { key: 'pixel', group: 'Post', label: 'Pixelate', min: 0, max: 1, step: 0.01 },
+  { key: 'invert', group: 'Post', label: 'Beat invert', min: 0, max: 1, step: 1, hint: 'The image flips to its negative on each beat.' },
+  { key: 'shake', group: 'Post', label: 'Beat shake', min: 0, max: 1, step: 0.01 },
+  { key: 'scan', group: 'Post', label: 'Scanlines', min: 0, max: 1, step: 0.01 },
+  { key: 'vignette', group: 'Post', label: 'Vignette', min: 0, max: 1, step: 0.01 },
+  { key: 'grain', group: 'Post', label: 'Grain', min: 0, max: 1, step: 0.01 },
   { key: 'sym', group: 'Scene', label: 'Symmetry', min: 1, max: 12, step: 1 },
   { key: 'shape', group: 'Scene', label: 'Shape', min: 0, max: 1, step: 0.01 },
   { key: 'accent', group: 'Scene', label: 'Accent', min: 0, max: 1, step: 0.01, hint: 'How often peaks and beats flash in the accent colour.' },
@@ -93,7 +126,7 @@ export interface Settings {
 export const DEFAULTS: Settings = {
   scene: 'halo',
   pal: 'noir',
-  p: { gain: 1, trails: 0.7, zoom: 0.25, spin: 0.1, sym: 2, shape: 0.5, accent: 0.5, weight: 1.6, size: 1, turn: 0, smooth: 0.3, sens: 0.5, strobe: 0, hueDrift: 0, warp: 0, blur: 0, split: 0 },
+  p: { gain: 1, trails: 0.7, zoom: 0.25, spin: 0.1, sym: 2, shape: 0.5, accent: 0.5, weight: 1.6, size: 1, turn: 0, smooth: 0.3, sens: 0.5, strobe: 0, hueDrift: 0, warp: 0, blur: 0, split: 0, mirror: 0, flow: 0, driftX: 0, driftY: 0, tint: 0, bloom: 0, pixel: 0, poster: 0, sat: 1, invert: 0, shake: 0, scan: 0, vignette: 0, grain: 0 },
   fx: FX_DEFAULT,
 };
 
@@ -106,11 +139,19 @@ export function sanitize(v: unknown): Settings {
   return s;
 }
 
-/** feedback looks: a starting point for the Feedback and colour controls */
+/** the Feedback and Post controls, so a look starts from a clean slate */
+export const LOOK_KEYS = PARAMS.filter((d) => d.group === 'Feedback' || d.group === 'Post').map((d) => d.key);
+
+/** feedback looks: a starting point for the Feedback, Post and colour controls */
 export const LOOKS: { id: string; name: string; blurb: string; p: Partial<Params>; fx: Partial<ColourFx> }[] = [
-  { id: 'clean', name: 'Clean', blurb: 'Short trails, palette colours', p: { trails: 0.55, zoom: 0.15, spin: 0.05, hueDrift: 0, warp: 0, blur: 0, split: 0 }, fx: { mode: 'palette', spin: 0 } },
+  { id: 'clean', name: 'Clean', blurb: 'Short trails, palette colours', p: { trails: 0.55, zoom: 0.15, spin: 0.05, hueDrift: 0, warp: 0, blur: 0, split: 0, mirror: 0, flow: 0, driftX: 0, driftY: 0, tint: 0, bloom: 0, pixel: 0, poster: 0, sat: 1, invert: 0, shake: 0, scan: 0, vignette: 0, grain: 0 }, fx: { mode: 'palette', spin: 0 } },
   { id: 'tunnel', name: 'Tunnel vision', blurb: 'Long trails rushing outward', p: { trails: 0.93, zoom: 0.7, spin: 0.2, hueDrift: 0.15, warp: 0, blur: 0.2, split: 0 }, fx: { mode: 'ramp', spin: 0.05 } },
   { id: 'liquid', name: 'Liquid', blurb: 'Trails ripple and melt with the bass', p: { trails: 0.9, zoom: 0.1, spin: -0.1, hueDrift: 0.1, warp: 0.8, blur: 0.5, split: 0 }, fx: { mode: 'spectrum', spin: 0.03 } },
   { id: 'prism', name: 'Prism', blurb: 'Rainbow trails that split on every beat', p: { trails: 0.88, zoom: 0.35, spin: 0.15, hueDrift: 0.5, warp: 0.1, blur: 0, split: 0.7 }, fx: { mode: 'spectrum', spin: 0.1 } },
-  { id: 'smoke', name: 'Smoke', blurb: 'Soft, slow and drifting', p: { trails: 0.95, zoom: -0.2, spin: 0.08, hueDrift: -0.05, warp: 0.35, blur: 1, split: 0 }, fx: { mode: 'ramp', spin: -0.02 } },
+  { id: 'smoke', name: 'Smoke', blurb: 'Soft, slow and drifting', p: { trails: 0.95, zoom: -0.05, spin: 0.03, hueDrift: -0.05, flow: 0.8, driftY: 0.3, blur: 0.6, tint: 0.3 }, fx: { mode: 'ramp', spin: -0.02 } },
+  { id: 'kaleido', name: 'Kaleido', blurb: 'Six mirrored wedges, turning', p: { trails: 0.9, zoom: 0.3, spin: 0.25, mirror: 6, hueDrift: 0.2, tint: 0.2, bloom: 0.3 }, fx: { mode: 'spectrum', spin: 0.05 } },
+  { id: 'neon', name: 'Neon', blurb: 'Saturated glow on black', p: { trails: 0.85, zoom: 0.2, spin: 0.05, bloom: 0.8, sat: 1.6, hueDrift: 0.1, tint: 0.4 }, fx: { mode: 'spectrum', spin: 0.08 } },
+  { id: 'vhs', name: 'VHS', blurb: 'Scanlines, grain, colour bleed, a jolt on the beat', p: { trails: 0.8, zoom: 0.1, split: 0.5, scan: 0.6, grain: 0.5, vignette: 0.6, shake: 0.5, sat: 0.8, blur: 0.3 }, fx: { mode: 'palette', spin: 0 } },
+  { id: 'arcade', name: 'Arcade', blurb: 'Chunky pixels in a few flat colours', p: { trails: 0.75, zoom: 0.3, spin: 0.1, pixel: 0.45, poster: 0.75, sat: 1.4, invert: 1 }, fx: { mode: 'spectrum', spin: 0.04 } },
+  { id: 'haze', name: 'Heat haze', blurb: 'Trails rise and ripple like air over a road', p: { trails: 0.93, zoom: 0, spin: 0, driftY: 0.7, warp: 0.5, flow: 0.3, blur: 0.4, tint: 0.5 }, fx: { mode: 'ramp', spin: 0.02 } },
 ];

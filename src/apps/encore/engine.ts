@@ -413,49 +413,103 @@ out vec4 o;
 /** last frame, transformed and faded, with the new scene layer over it (premultiplied) */
 const FEED = HEAD + `
 uniform sampler2D uPrev, uScene;
-uniform vec2 uTexel;
-uniform float uAspect, uKeep, uZoom, uSpin, uWarp, uBlur, uHue, uSplit, uTime, uBass;
+uniform vec2 uTexel, uDrift;
+uniform vec3 uTintCol;
+uniform float uAspect, uKeep, uZoom, uSpin, uWarp, uBlur, uHue, uSplit, uTime, uBass, uMirror, uFlow, uTint;
 vec3 hueTurn(vec3 c, float a) {
   // rotate about the grey axis (Rodrigues), cheap and brightness-preserving
   const vec3 k = vec3(0.57735);
   float cs = cos(a), sn = sin(a);
   return c * cs + cross(k, c) * sn + k * dot(k, c) * (1.0 - cs);
 }
-vec4 prev(vec2 uv) {
-  vec4 c = texture(uPrev, uv);
+vec2 toUv(vec2 p) { p.x /= uAspect; return p + 0.5; }
+vec4 prev(vec2 p) {
+  vec4 c = texture(uPrev, toUv(p));
   if (uBlur > 0.0) {
-    vec2 d = uTexel * (1.0 + uBlur * 3.0);
-    c = c * 0.4 + 0.15 * (texture(uPrev, uv + vec2(d.x, 0.0)) + texture(uPrev, uv - vec2(d.x, 0.0)) + texture(uPrev, uv + vec2(0.0, d.y)) + texture(uPrev, uv - vec2(0.0, d.y)));
+    // motion smear: average a few steps back toward the centre, along the zoom
+    float k = uBlur * 0.012;
+    c = c * 0.4 + 0.2 * texture(uPrev, toUv(p * (1.0 - k))) + 0.2 * texture(uPrev, toUv(p * (1.0 - 2.0 * k))) + 0.2 * texture(uPrev, toUv(p * (1.0 + k)));
   }
   return c;
 }
 void main() {
   vec2 p = vUv - 0.5;
   p.x *= uAspect;
+  // kaleidoscope: fold the plane into n mirrored wedges before sampling
+  if (uMirror >= 2.0) {
+    float sector = 6.2831853 / uMirror;
+    float a = atan(p.y, p.x), r = length(p);
+    a = mod(a, sector);
+    a = min(a, sector - a);
+    p = r * vec2(cos(a), sin(a));
+  }
   float cs = cos(-uSpin), sn = sin(-uSpin);
-  p = mat2(cs, sn, -sn, cs) * p / (1.0 + uZoom);
-  if (uWarp > 0.0) p += uWarp * 0.006 * (0.4 + uBass) * vec2(sin(p.y * 9.0 + uTime * 1.3), cos(p.x * 9.0 - uTime * 1.1));
+  p = mat2(cs, sn, -sn, cs) * p / (1.0 + uZoom) - uDrift;
+  if (uWarp > 0.0) {
+    // layered, slowly changing ripples, harder with the bass
+    vec2 w = vec2(sin(p.y * 7.0 + uTime * 1.3) + 0.5 * sin(p.y * 17.0 - p.x * 5.0 + uTime * 2.1),
+                  cos(p.x * 6.0 - uTime * 1.1) + 0.5 * cos(p.x * 15.0 + p.y * 4.0 - uTime * 1.7));
+    p += uWarp * 0.004 * (0.4 + uBass) * w;
+  }
+  if (uFlow > 0.0) {
+    // trails drift along a swirling field, like smoke
+    float s = 2.5;
+    vec2 q = p * s + vec2(uTime * 0.11, -uTime * 0.07);
+    vec2 v = vec2(sin(q.y * 1.7 + sin(q.x * 2.3 + uTime * 0.3)), cos(q.x * 1.9 + cos(q.y * 2.1 - uTime * 0.25)));
+    p += uFlow * 0.006 * v;
+  }
   vec2 split = normalize(p + 1e-5) * uSplit * 0.006;
-  p.x /= uAspect;
-  vec2 uv = p + 0.5;
-  vec4 t = prev(uv);
-  if (uSplit > 0.0) { t.r = prev(uv + split).r; t.b = prev(uv - split).b; }
+  vec4 t = prev(p);
+  if (uSplit > 0.0) { t.r = prev(p + split).r; t.b = prev(p - split).b; }
   t.rgb = hueTurn(t.rgb, uHue);
+  // trails age toward the tint colour (premultiplied, so only where there is ink)
+  t.rgb = mix(t.rgb, uTintCol * t.a, uTint);
+  vec2 uv = toUv(p);
   t = clamp(t, 0.0, 1.0) * uKeep;
   if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) t = vec4(0.0);
-  vec4 s = texture(uScene, vUv);
-  o = s + t * (1.0 - s.a);
+  vec4 sc = texture(uScene, vUv);
+  o = sc + t * (1.0 - sc.a);
 }`;
 
-/** the feedback buffer over the background, plus the beat flash */
+/** the feedback buffer over the background, then the post effects */
 const SHOW = HEAD + `
 uniform sampler2D uImg;
+uniform vec2 uRes;
 uniform vec3 uBg, uFlashCol;
-uniform float uFlash;
+uniform float uFlash, uTime, uPulse, uBloom, uPixel, uPoster, uSat, uInvert, uShake, uScan, uVignette, uGrain;
+float hash(vec2 p) { p = fract(p * vec2(443.897, 441.423)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
+vec3 comp(vec2 uv) { vec4 c = texture(uImg, uv); return c.rgb + uBg * (1.0 - clamp(c.a, 0.0, 1.0)); }
 void main() {
-  vec4 c = texture(uImg, vUv);
-  vec3 col = c.rgb + uBg * (1.0 - clamp(c.a, 0.0, 1.0));
-  o = vec4(mix(col, uFlashCol, uFlash * 0.6), 1.0);
+  vec2 uv = vUv;
+  if (uShake > 0.0) {
+    float k = uShake * uPulse * uPulse * 0.03;
+    uv += (vec2(hash(vec2(uTime, 1.7)), hash(vec2(2.3, uTime))) - 0.5) * k;
+  }
+  if (uPixel > 0.0) {
+    vec2 cell = vec2(mix(2.0, 28.0, uPixel)) / uRes;
+    uv = (floor(uv / cell) + 0.5) * cell;
+  }
+  vec3 col = comp(uv);
+  if (uBloom > 0.0) {
+    // glow: ink bleeds into its surroundings (works on dark and light paper)
+    vec3 g = vec3(0.0);
+    for (int i = 0; i < 12; i++) {
+      float a = float(i) * 0.5236;
+      vec2 d = vec2(cos(a), sin(a)) / uRes;
+      g += comp(uv + d * 6.0) + comp(uv + d * 16.0);
+    }
+    g = g / 24.0 - uBg;
+    col += g * uBloom * 1.4;
+  }
+  float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  col = mix(vec3(l), col, uSat);
+  if (uPoster > 0.0) { float n = mix(24.0, 3.0, uPoster); col = floor(col * n + 0.5) / n; }
+  col = mix(col, vec3(1.0) - col, step(0.5, uPulse) * uInvert);
+  col = mix(col, uFlashCol, uFlash * 0.6);
+  if (uScan > 0.0) col *= 1.0 - uScan * 0.4 * step(1.5, mod(gl_FragCoord.y, 3.0));
+  if (uVignette > 0.0) col *= 1.0 - uVignette * smoothstep(0.35, 0.95, length((vUv - 0.5) * vec2(1.25, 1.0)));
+  if (uGrain > 0.0) col += (hash(gl_FragCoord.xy + fract(uTime) * 97.0) - 0.5) * uGrain * 0.2;
+  o = vec4(clamp(col, 0.0, 1.0), 1.0);
 }`;
 
 export interface EncoreEngine {
@@ -605,6 +659,11 @@ export function createEngine(host: HTMLElement): EncoreEngine {
       gl.uniform1f(U('uSplit'), p.split * (0.4 + f.pulse));
       gl.uniform1f(U('uTime'), t);
       gl.uniform1f(U('uBass'), Math.min(2, f.bass * p.gain));
+      gl.uniform1f(U('uMirror'), Math.round(p.mirror));
+      gl.uniform1f(U('uFlow'), p.flow * k60);
+      gl.uniform2f(U('uDrift'), p.driftX * 0.004 * k60 * (w / h), p.driftY * -0.004 * k60);
+      gl.uniform1f(U('uTint'), Math.min(1, p.tint * 0.05 * k60));
+      gl.uniform3fv(U('uTintCol'), hexToRgb(pal.accent));
       gl.bindFramebuffer(gl.FRAMEBUFFER, B.fb);
       gl.viewport(0, 0, w, h);
       glc!.quad();
@@ -616,6 +675,18 @@ export function createEngine(host: HTMLElement): EncoreEngine {
       gl.uniform3fv(V('uBg'), hexToRgb(pal.bg));
       gl.uniform3fv(V('uFlashCol'), hexToRgb(pal.accent));
       gl.uniform1f(V('uFlash'), flash);
+      gl.uniform2f(V('uRes'), w, h);
+      gl.uniform1f(V('uTime'), t);
+      gl.uniform1f(V('uPulse'), f.pulse);
+      gl.uniform1f(V('uBloom'), p.bloom);
+      gl.uniform1f(V('uPixel'), p.pixel);
+      gl.uniform1f(V('uPoster'), p.poster);
+      gl.uniform1f(V('uSat'), p.sat);
+      gl.uniform1f(V('uInvert'), p.invert);
+      gl.uniform1f(V('uShake'), p.shake);
+      gl.uniform1f(V('uScan'), p.scan);
+      gl.uniform1f(V('uVignette'), p.vignette);
+      gl.uniform1f(V('uGrain'), p.grain);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, w, h);
       glc!.quad();
