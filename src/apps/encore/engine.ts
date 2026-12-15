@@ -405,6 +405,257 @@ function makeWeb(): Scene {
 }
 
 
+
+function makeShock(): Scene {
+  // rings: x, y unused (centre), radius 0..1, kind 0 kick 1 snare 2 hat
+  const rings: { r: number; k: number; a: number }[] = [];
+  return (c) => {
+    const { g, f, p } = c;
+    if (f.pulse === 1) rings.push({ r: 0.02, k: 0, a: 0 });
+    if (f.snare === 1) rings.push({ r: 0.02, k: 1, a: Math.random() * TAU });
+    if (f.hat === 1 && rings.length < 80) rings.push({ r: 0.01, k: 2, a: Math.random() * TAU });
+    const R = Math.hypot(c.w, c.h) * 0.55;
+    const speed = 0.006 + p.shape * 0.03;
+    for (let i = rings.length - 1; i >= 0; i--) {
+      const q = rings[i];
+      q.r += speed * (q.k === 2 ? 1.6 : q.k === 1 ? 1.2 : 1) * (1 + f.level * p.gain);
+      if (q.r > 1) { rings.splice(i, 1); continue; }
+      const fade = 1 - q.r;
+      g.lineWidth = p.weight * c.dpr * (q.k === 0 ? 3 : q.k === 1 ? 1.6 : 0.8) * (0.5 + fade);
+      g.strokeStyle = withAlpha(q.k === 1 ? c.pal.accent : c.pal.ink, Math.min(1, fade * 1.4));
+      g.beginPath();
+      if (q.k === 1) {
+        // snares: a jagged polygon ring
+        const n = 3 + Math.max(2, p.sym) * 2;
+        for (let k = 0; k <= n; k++) { const a = q.a + (k / n) * TAU; const rr = q.r * R * (k % 2 ? 0.92 : 1); const x = c.w / 2 + Math.cos(a) * rr, y = c.h / 2 + Math.sin(a) * rr; if (k) g.lineTo(x, y); else g.moveTo(x, y); }
+      } else if (q.k === 2) {
+        // hats: a dotted ring
+        g.setLineDash([2 * c.dpr, 10 * c.dpr]);
+        g.arc(c.w / 2, c.h / 2, q.r * R, q.a, q.a + TAU);
+      } else g.arc(c.w / 2, c.h / 2, q.r * R, 0, TAU);
+      g.stroke();
+      g.setLineDash([]);
+    }
+  };
+}
+
+function makePolar(): Scene {
+  const rows: Float32Array[] = [];
+  return (c) => {
+    const { g, f, p } = c;
+    rows.unshift(f.spec.slice(0, 96));
+    if (rows.length > 90) rows.pop();
+    const R = Math.min(c.w, c.h) * 0.47;
+    const twist = (p.shape - 0.5) * 2;
+    g.lineWidth = p.weight * c.dpr * 0.7;
+    // each row is a ring: newest in the middle, older ones further out
+    for (let r = rows.length - 1; r >= 0; r -= 2) {
+      const row = rows[r];
+      const rad = R * (0.12 + (r / 90) * 0.88);
+      const off = r * twist * 0.05 + c.t * 0.05;
+      g.strokeStyle = r < 2 && f.pulse > 0.4 ? c.pal.accent : withAlpha(c.pal.ink, 1 - r / 100);
+      g.beginPath();
+      const n = row.length;
+      for (let i = 0; i <= n * 2; i++) {
+        const k = i <= n ? i : 2 * n - i; // mirror so the ring closes
+        const v = Math.min(1, row[Math.min(n - 1, k)] * p.gain);
+        const a = (i / (n * 2)) * TAU + off;
+        const rr = rad + v * R * 0.06 * (1 + p.sym * 0.1);
+        const x = c.w / 2 + Math.cos(a) * rr, y = c.h / 2 + Math.sin(a) * rr;
+        if (i) g.lineTo(x, y); else g.moveTo(x, y);
+      }
+      g.stroke();
+    }
+  };
+}
+
+function makeStrings(): Scene {
+  let ph = 0;
+  return (c) => {
+    const { g, f, p } = c;
+    const n = 6 + Math.round(p.shape * 26);
+    ph += 0.35;
+    g.lineWidth = p.weight * c.dpr * 0.8;
+    for (let s = 0; s < n; s++) {
+      const u = (s + 0.5) / n;
+      const x0 = c.w * (0.08 + u * 0.84);
+      const v = Math.min(1.2, f.spec[Math.floor(u * 110)] * p.gain);
+      const harm = 1 + (s % 4);
+      g.strokeStyle = colour(c, v);
+      g.beginPath();
+      for (let k = 0; k <= 60; k++) {
+        const y = (k / 60) * c.h;
+        const env = Math.sin((k / 60) * Math.PI);
+        const x = x0 + Math.sin((k / 60) * Math.PI * harm) * Math.sin(ph * (0.6 + u * 1.8)) * env * v * (c.w / n) * 0.9;
+        if (k) g.lineTo(x, y); else g.moveTo(x, y);
+      }
+      g.stroke();
+    }
+  };
+}
+
+function makeStars(): Scene {
+  const N = 600;
+  const P = new Float32Array(N * 3);
+  const reset = (i: number, far: boolean) => { P[i * 3] = (Math.random() - 0.5) * 2; P[i * 3 + 1] = (Math.random() - 0.5) * 2; P[i * 3 + 2] = far ? 1 : Math.random(); };
+  for (let i = 0; i < N; i++) reset(i, false);
+  return (c) => {
+    const { g, f, p } = c;
+    const sp = 0.004 + f.level * 0.04 * p.gain + f.pulse * 0.03 * p.gain;
+    const fov = 0.4 + p.shape * 1.2;
+    const S = Math.max(c.w, c.h) * 0.5;
+    g.lineCap = 'round';
+    for (let i = 0; i < N; i++) {
+      const o = i * 3;
+      const z0 = P[o + 2];
+      P[o + 2] -= sp;
+      if (P[o + 2] <= 0.02) { reset(i, true); continue; }
+      // the streak reaches back a few frames so slow stars still read as lines
+      const k0 = fov / Math.min(1.2, z0 + sp * 5), k1 = fov / P[o + 2];
+      const x0 = c.w / 2 + P[o] * S * k0, y0 = c.h / 2 + P[o + 1] * S * k0;
+      const x1 = c.w / 2 + P[o] * S * k1, y1 = c.h / 2 + P[o + 1] * S * k1;
+      if (x1 < 0 || y1 < 0 || x1 > c.w || y1 > c.h) { reset(i, true); continue; }
+      const near = 1 - P[o + 2];
+      g.strokeStyle = i % 9 === 0 && f.hat > 0.3 ? c.pal.accent : withAlpha(c.pal.ink, Math.min(1, 0.2 + near * 1.1));
+      g.lineWidth = p.weight * c.dpr * (0.8 + near * 2.2);
+      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+    }
+  };
+}
+
+/** three closed soft shapes, each pushed out by its own band of the spectrum */
+const blob: Scene = (c) => {
+  const { g, f, p } = c;
+  const R = Math.min(c.w, c.h) * 0.42;
+  const bands: [number, number, number][] = [[0, 22, 0.35], [22, 80, 0.62], [80, 128, 0.88]];
+  const N = 96;
+  const smooth = 1 + Math.round(p.shape * 6);
+  bands.forEach(([a, b, r0], li) => {
+    const pts: number[] = [];
+    for (let i = 0; i < N; i++) {
+      // average a few neighbours so the outline is soft
+      let v = 0;
+      for (let k = -smooth; k <= smooth; k++) v += f.spec[a + (((i + k) % N + N) % N) % (b - a)];
+      v = Math.min(1.3, (v / (smooth * 2 + 1)) * p.gain);
+      pts.push(R * r0 * (0.8 + v * 0.5));
+    }
+    const rot = c.t * (li - 1) * 0.15;
+    g.strokeStyle = li === 1 && f.snare > 0.3 ? c.pal.accent : li === 0 && f.pulse > 0.4 ? c.pal.accent : c.pal.ink;
+    g.lineWidth = p.weight * c.dpr * (2 - li * 0.5);
+    g.beginPath();
+    for (let i = 0; i <= N; i++) {
+      const a = (i / N) * TAU + rot;
+      const r = pts[i % N];
+      const x = c.w / 2 + Math.cos(a) * r, y = c.h / 2 + Math.sin(a) * r;
+      if (i) g.lineTo(x, y); else g.moveTo(x, y);
+    }
+    g.stroke();
+  });
+};
+
+function makeArcs(): Scene {
+  let bolts: { pts: [number, number][]; life: number; w: number }[] = [];
+  const bolt = (c: Ctx, x0: number, y0: number, x1: number, y1: number, depth: number, w: number) => {
+    const pts: [number, number][] = [[x0, y0]];
+    const n = 10;
+    for (let i = 1; i < n; i++) {
+      const t = i / n;
+      const j = Math.hypot(x1 - x0, y1 - y0) * 0.08;
+      pts.push([x0 + (x1 - x0) * t + (Math.random() - 0.5) * j, y0 + (y1 - y0) * t + (Math.random() - 0.5) * j]);
+    }
+    pts.push([x1, y1]);
+    bolts.push({ pts, life: 1, w });
+    // branches
+    if (depth > 0) for (let i = 2; i < n - 1; i++) {
+      if (Math.random() < c.p.shape * 0.35) {
+        const [bx, by] = pts[i];
+        const a = Math.atan2(y1 - y0, x1 - x0) + (Math.random() - 0.5) * 1.6;
+        const L = Math.hypot(x1 - x0, y1 - y0) * 0.3;
+        bolt(c, bx, by, bx + Math.cos(a) * L, by + Math.sin(a) * L, depth - 1, w * 0.6);
+      }
+    }
+  };
+  return (c) => {
+    const { g, f, p } = c;
+    const R = Math.min(c.w, c.h) * 0.48;
+    if (f.snare === 1 || f.pulse === 1) {
+      const n = Math.max(1, Math.min(6, p.sym));
+      for (let k = 0; k < n; k++) {
+        const a = Math.random() * TAU;
+        bolt(c, c.w / 2, c.h / 2, c.w / 2 + Math.cos(a) * R, c.h / 2 + Math.sin(a) * R, 2, f.pulse === 1 ? 2.2 : 1.4);
+      }
+    }
+    if (f.hat === 1) for (let k = 0; k < 6; k++) {
+      const a = Math.random() * TAU, r = R * (0.3 + Math.random() * 0.7);
+      const x = c.w / 2 + Math.cos(a) * r, y = c.h / 2 + Math.sin(a) * r;
+      bolts.push({ pts: [[x, y], [x + (Math.random() - 0.5) * 24 * c.dpr, y + (Math.random() - 0.5) * 24 * c.dpr]], life: 0.6, w: 0.8 });
+    }
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    for (const b of bolts) {
+      g.strokeStyle = withAlpha(b.w > 1.5 ? c.pal.accent : c.pal.ink, Math.min(1, b.life * 1.3));
+      g.lineWidth = p.weight * c.dpr * b.w * b.life;
+      g.beginPath();
+      b.pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.stroke();
+      b.life -= 0.06;
+    }
+    bolts = bolts.filter((b) => b.life > 0).slice(-400);
+    // a glowing core that breathes with the bass
+    g.fillStyle = withAlpha(c.pal.ink, 0.8);
+    g.beginPath(); g.arc(c.w / 2, c.h / 2, (3 + f.bass * 12 * p.gain) * c.dpr, 0, TAU); g.fill();
+  };
+}
+
+/** a dot screen; distance from the centre picks the band */
+const halftone: Scene = (c) => {
+  const { g, f, p } = c;
+  const step = (34 - p.shape * 24) * c.dpr;
+  const cx = c.w / 2, cy = c.h / 2;
+  const maxR = Math.hypot(cx, cy);
+  for (let y = step / 2; y < c.h; y += step) {
+    for (let x = step / 2; x < c.w; x += step) {
+      const d = Math.hypot(x - cx, y - cy) / maxR;
+      const ang = Math.atan2(y - cy, x - cx);
+      const v = Math.min(1, f.spec[Math.min(110, Math.floor(d * 110))] * p.gain * (0.85 + 0.15 * Math.sin(ang * p.sym + c.t)));
+      if (v < 0.04) continue;
+      g.fillStyle = colour(c, v);
+      g.beginPath();
+      g.arc(x, y, v * step * 0.55, 0, TAU);
+      g.fill();
+    }
+  }
+};
+
+/** the spectrum along an Archimedean spiral, lows at the centre */
+const spiral: Scene = (c) => {
+  const { g, f, p } = c;
+  const R = Math.min(c.w, c.h) * 0.46;
+  const turns = 2 + p.shape * 8;
+  const N = 110;
+  const rot = c.t * 0.3;
+  g.lineCap = 'round';
+  for (let i = 0; i < N; i++) {
+    const u = i / N;
+    const a = u * turns * TAU + rot;
+    const r = R * (0.06 + u * 0.94);
+    const v = Math.min(1, f.spec[i] * p.gain);
+    const x = c.w / 2 + Math.cos(a) * r, y = c.h / 2 + Math.sin(a) * r;
+    const L = v * R * 0.12;
+    g.strokeStyle = colour(c, v);
+    g.lineWidth = p.weight * c.dpr * (0.6 + v * 2.2);
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L);
+    g.stroke();
+  }
+  g.strokeStyle = withAlpha(c.pal.ink, 0.25);
+  g.lineWidth = c.dpr;
+  g.beginPath();
+  for (let i = 0; i <= 400; i++) { const u = i / 400; const a = u * turns * TAU + rot; const r = R * (0.06 + u * 0.94); const x = c.w / 2 + Math.cos(a) * r, y = c.h / 2 + Math.sin(a) * r; if (i) g.lineTo(x, y); else g.moveTo(x, y); }
+  g.stroke();
+};
+
 const HEAD = `#version 300 es
 precision highp float;
 in vec2 vUv;
@@ -535,7 +786,7 @@ export function createEngine(host: HTMLElement): EncoreEngine {
   const layer = document.createElement('canvas');
   const lg = layer.getContext('2d')!;
   const analyser = createAnalyser();
-  const scenes: Record<SceneId, Scene> = { halo, scope, ridges: makeRidges(), swarm: makeSwarm(), tunnel: makeTunnel(), mirror, bars, orbits: makeOrbits(), rain: makeRain(), grid, bloom, web: makeWeb() };
+  const scenes: Record<SceneId, Scene> = { halo, scope, ridges: makeRidges(), swarm: makeSwarm(), tunnel: makeTunnel(), mirror, bars, orbits: makeOrbits(), rain: makeRain(), grid, bloom, web: makeWeb(), shock: makeShock(), polar: makePolar(), strings: makeStrings(), stars: makeStars(), blob, arcs: makeArcs(), halftone, spiral };
   let s: Settings | null = null;
   let raf = 0, last = performance.now(), t0 = last;
   let flash = 0;
@@ -592,10 +843,11 @@ export function createEngine(host: HTMLElement): EncoreEngine {
     if (!w || !h) return;
     const resized = w !== canvas.width || h !== canvas.height;
     if (resized) { canvas.width = layer.width = buf.width = w; canvas.height = layer.height = buf.height = h; }
-    const dt = Math.min(0.1, (now - last) / 1000);
+    // rAF time can sit a hair before performance.now() at start: never run time backwards
+    const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
     const k60 = dt * 60; // per-frame rates are tuned at 60 fps
     last = now;
-    const t = (now - t0) / 1000;
+    const t = Math.max(0, (now - t0) / 1000);
     const f = analyser.update(t, dt, s.p.smooth, s.p.sens, s.bands);
     // modulation: each routed control moves by amount × source across its range
     let p = s.p;

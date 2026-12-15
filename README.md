@@ -16,7 +16,7 @@ shape, record and export.
 | **Tessera** *(working name)* | Seamless patterns: all 17 wallpaper symmetry groups with a motif you can draw into, Islamic star patterns (Hankin's method on 7 tilings) and Truchet tiles. Exports a seamless PNG or layered SVG repeat. | New |
 | **Morphogen** *(working name)* | Reaction-diffusion (Gray-Scott Turing patterns) on the GPU: 12 regimes, a parameter map, a chemical brush, regimes that blend across the plate. Seamless PNG, contour SVG and video. | New |
 | **Pendula** *(working name)* | Harmonograph and wave line art: Lissajous figures, lateral and rotary harmonographs, stacked waves. One continuous pen line, plotter SVG on real paper sizes. | New |
-| **Encore** *(working name)* | Live audio visuals to perform with: twelve scenes driven by the mic, an audio file or a demo signal; MIDI learn for every control, pads switch scenes, full-screen Perform, video recording with sound. | New |
+| **Encore** *(working name)* | Live audio visuals to perform with: twenty scenes driven by the mic, an audio file or a demo signal; MIDI learn for every control, pads switch scenes, full-screen Perform, video recording with sound. | New |
 | **Fragment** *(working name)* | Live GLSL shader playground: compiles as you type, comments turn uniforms into sliders, palette and mic built in, Shadertoy `mainImage` runs as-is, print-size stills. | New |
 | **Platen** *(working name)* | Plotter and print prep: SVGs from any tool or any image become clean pen paths on paper (hatching, squiggle, contours, spiral), simplified, joined and reordered. Layered SVG, per-pen ZIP, G-code. | New |
 

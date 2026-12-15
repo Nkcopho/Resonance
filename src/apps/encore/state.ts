@@ -5,7 +5,7 @@
 import { clamp, mergeKnown } from '../../shared/share';
 import { FX_DEFAULT, sanitizeFx, type ColourFx } from '../../shared/colour';
 
-export type SceneId = 'halo' | 'scope' | 'ridges' | 'swarm' | 'tunnel' | 'mirror' | 'bars' | 'orbits' | 'rain' | 'grid' | 'bloom' | 'web';
+export type SceneId = 'halo' | 'scope' | 'ridges' | 'swarm' | 'tunnel' | 'mirror' | 'bars' | 'orbits' | 'rain' | 'grid' | 'bloom' | 'web' | 'shock' | 'polar' | 'strings' | 'stars' | 'blob' | 'arcs' | 'halftone' | 'spiral';
 
 export const SCENES: { id: SceneId; name: string; blurb: string; shape: string }[] = [
   { id: 'halo', name: 'Halo', blurb: 'The spectrum as a ring of rays', shape: 'Ray spread' },
@@ -19,6 +19,14 @@ export const SCENES: { id: SceneId; name: string; blurb: string; shape: string }
   { id: 'rain', name: 'Rain', blurb: 'Streaks that pour with the highs and splash on beats', shape: 'Wind' },
   { id: 'grid', name: 'Grid', blurb: 'A mesh rippled by the spectrum from the centre', shape: 'Density' },
   { id: 'bloom', name: 'Bloom', blurb: 'Rose curves that open with the bass', shape: 'Petal shape' },
+  { id: 'shock', name: 'Shockwave', blurb: 'Kicks, snares and hats each send out their own rings', shape: 'Ring speed' },
+  { id: 'polar', name: 'Polar', blurb: 'The spectrum over time, wrapped into a disc', shape: 'Twist' },
+  { id: 'strings', name: 'Strings', blurb: 'A string per band, plucked by its loudness', shape: 'String count' },
+  { id: 'stars', name: 'Stars', blurb: 'A starfield that surges with the level and jumps on kicks', shape: 'Depth' },
+  { id: 'blob', name: 'Blob', blurb: 'Three soft shapes: bass inside, mids, highs outside', shape: 'Smoothness' },
+  { id: 'arcs', name: 'Arcs', blurb: 'Lightning on snares, sparks on hats', shape: 'Branching' },
+  { id: 'halftone', name: 'Halftone', blurb: 'A dot screen: bass in the middle, highs at the edge', shape: 'Dot density' },
+  { id: 'spiral', name: 'Spiral', blurb: 'The spectrum laid along a turning spiral', shape: 'Turns' },
   { id: 'web', name: 'Web', blurb: 'Drifting points that link up as the sound swells', shape: 'Reach' },
 ];
 
