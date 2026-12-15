@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createEngine, type EncoreEngine } from './engine';
 import { ColourFxControls } from '../../suite/ColourFx';
-import { DEFAULTS, LOOKS, LOOK_KEYS, MOD_SOURCES, PARAMS, type Mod, type ModSrc, type Params, PARAM_GROUPS, SCENES, sanitize, type ParamKey, type SceneId, type Settings } from './state';
+import { DEFAULTS, LOOKS, LOOK_KEYS, LOOK_KINDS, type LookKind, MOD_SOURCES, PARAMS, type Mod, type ModSrc, type Params, PARAM_GROUPS, SCENES, sanitize, type ParamKey, type SceneId, type Settings } from './state';
 import { ShellGroup, ShellItem, ToolShell } from '../../suite/ToolShell';
 import { ExportDialog, PaletteSwatches, clock } from '../../suite/ToolWidgets';
 import { useToolCommands } from '../../suite/commands';
@@ -54,6 +54,19 @@ export default function EncoreApp() {
   const [bandsNow, setBandsNow] = useState<number[]>(() => new Array(6).fill(0));
   const [liveP, setLiveP] = useState<Params | null>(null);
   const [fps, setFps] = useState(0);
+  const [lookKind, setLookKind] = useState<LookKind | 'All'>(() => load<LookKind | 'All'>('encore:lookKind', 'All'));
+  const [lookId, setLookId] = useState('');
+  const applyLook = useCallback((id: string) => {
+    const l = LOOKS.find((x) => x.id === id);
+    if (!l) return;
+    setLookId(id);
+    setS((cur) => ({ ...cur, p: { ...cur.p, ...Object.fromEntries(LOOK_KEYS.map((k) => [k, DEFAULTS.p[k]])), ...l.p }, fx: { ...DEFAULTS.fx, ...l.fx }, mods: l.mods ?? {} }));
+  }, []);
+  const shownLooks = lookKind === 'All' ? LOOKS : LOOKS.filter((l) => l.kind === lookKind);
+  const randomLook = () => {
+    const pool = shownLooks.filter((l) => l.id !== lookId);
+    if (pool.length) applyLook(pool[Math.floor(Math.random() * pool.length)].id);
+  };
   const [lastMidi, setLastMidi] = useState('');
 
   const hostRef = useRef<HTMLDivElement>(null);
@@ -202,8 +215,8 @@ export default function EncoreApp() {
     if (blob && (await saveFile(blob, stampName(`encore_${sRef.current.scene}`, 'png')))) toast('Frame saved', 'success');
   };
 
-  const live = useRef({ saveToGallery, cycle, startRec, stopRec, rec, perform });
-  live.current = { saveToGallery, cycle, startRec, stopRec, rec, perform };
+  const live = useRef({ saveToGallery, cycle, startRec, stopRec, rec, perform, randomLook });
+  live.current = { saveToGallery, cycle, startRec, stopRec, rec, perform, randomLook };
   useHotkeys({
     ...Object.fromEntries(SCENES.slice(0, 10).map((x, i) => [sceneKey(i)!, () => setScene(x.id)])),
     '[': () => cycle(-1),
@@ -215,6 +228,7 @@ export default function EncoreApp() {
     s: () => void exportNow('png'),
     x: () => setExportOpen(true),
     v: () => (rec ? void stopRec() : startRec()),
+    l: () => live.current.randomLook(),
     escape: () => setLearning(null),
   }, !exportOpen);
 
@@ -228,9 +242,11 @@ export default function EncoreApp() {
     { id: 'en:fav', group: 'Encore', label: 'Save to gallery', kbd: 'H', run: () => live.current.saveToGallery() },
     { id: 'en:rec', group: 'Export', label: 'Start or stop recording', keywords: 'video webm', kbd: 'V', run: () => (live.current.rec ? void live.current.stopRec() : live.current.startRec()) },
     ...SCENES.map((x, i) => ({ id: `en:s:${x.id}`, group: 'Scenes', label: `Scene: ${x.name}`, keywords: x.blurb, kbd: sceneKey(i), run: () => setScene(x.id) })),
+    { id: 'en:look:random', group: 'Encore', label: 'Random feedback look', keywords: 'surprise shuffle', kbd: 'L', run: () => live.current.randomLook() },
+    ...LOOKS.map((l) => ({ id: `en:look:${l.id}`, group: 'Looks', label: `Look: ${l.name}`, keywords: `${l.kind} ${l.blurb}`, run: () => applyLook(l.id) })),
     ...PALETTES.map((p) => ({ id: `en:pal:${p.id}`, group: 'Palette', label: `Palette: ${p.name}`, run: () => setS((cur) => ({ ...cur, pal: p.id })) })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [setScene]);
+  ], [setScene, applyLook]);
   useToolCommands(commands);
 
   const toolbar = (
@@ -304,8 +320,14 @@ export default function EncoreApp() {
             <ShellGroup title="Scenes">
               {SCENES.map((x, i) => <ShellItem key={x.id} on={s.scene === x.id} code={sceneKey(i)} name={x.name} blurb={x.blurb} onClick={() => setScene(x.id)} />)}
             </ShellGroup>
-            <ShellGroup title="Feedback looks">
-              {LOOKS.map((l) => <ShellItem key={l.id} on={false} name={l.name} blurb={l.blurb} onClick={() => setS((cur) => ({ ...cur, p: { ...cur.p, ...Object.fromEntries(LOOK_KEYS.map((k) => [k, DEFAULTS.p[k]])), ...l.p }, fx: { ...DEFAULTS.fx, ...l.fx }, mods: l.mods ?? {} }))} />)}
+            <ShellGroup title={`Feedback looks · ${LOOKS.length}`}>
+              <div className="en-chips" role="radiogroup" aria-label="Kind of look">
+                {(['All', ...LOOK_KINDS] as const).map((k) => (
+                  <button key={k} type="button" role="radio" aria-checked={lookKind === k} className={lookKind === k ? 'on' : undefined} onClick={() => { setLookKind(k); save('encore:lookKind', k); }}>{k}</button>
+                ))}
+                <button type="button" className="en-chip-dice" title="Random look (L)" onClick={randomLook}>Surprise me</button>
+              </div>
+              {shownLooks.map((l) => <ShellItem key={l.id} on={lookId === l.id} name={l.name} blurb={l.blurb} onClick={() => applyLook(l.id)} />)}
             </ShellGroup>
             <ShellGroup title="Sound">
               <div className="tshell-meter" aria-hidden="true" style={{ padding: '0 8px' }}>
@@ -326,7 +348,7 @@ export default function EncoreApp() {
             </ShellGroup>
           </div>
         ),
-        foot: <><span className="kbd">1</span>–<span className="kbd">0</span> scenes · <span className="kbd">F</span> flash · <span className="kbd">P</span> perform</>,
+        foot: <><span className="kbd">1</span>–<span className="kbd">0</span> scenes · <span className="kbd">L</span> look · <span className="kbd">F</span> flash · <span className="kbd">P</span> perform</>,
       }}
       right={{
         label: 'Controls',

@@ -184,16 +184,73 @@ export function sanitize(v: unknown): Settings {
 export const LOOK_KEYS = PARAMS.filter((d) => d.group === 'Feedback' || d.group === 'Post').map((d) => d.key);
 
 /** feedback looks: a starting point for the Feedback, Post and colour controls */
-export const LOOKS: { id: string; name: string; blurb: string; p: Partial<Params>; fx: Partial<ColourFx>; mods?: Mods }[] = [
-  { id: 'clean', name: 'Clean', blurb: 'Short trails, palette colours', p: { trails: 0.55, zoom: 0.15, spin: 0.05, hueDrift: 0, warp: 0, blur: 0, split: 0, mirror: 0, flow: 0, driftX: 0, driftY: 0, tint: 0, bloom: 0, pixel: 0, poster: 0, sat: 1, invert: 0, shake: 0, scan: 0, vignette: 0, grain: 0 }, fx: { mode: 'palette', spin: 0 } },
-  { id: 'tunnel', name: 'Tunnel vision', blurb: 'Long trails rushing outward', p: { trails: 0.93, zoom: 0.7, spin: 0.2, hueDrift: 0.15, warp: 0, blur: 0.2, split: 0 }, fx: { mode: 'ramp', spin: 0.05 } },
-  { id: 'liquid', name: 'Liquid', blurb: 'Trails ripple and melt with the bass', p: { trails: 0.9, zoom: 0.1, spin: -0.1, hueDrift: 0.1, warp: 0.8, blur: 0.5, split: 0 }, fx: { mode: 'spectrum', spin: 0.03 } },
-  { id: 'prism', name: 'Prism', blurb: 'Rainbow trails that split on every beat', p: { trails: 0.88, zoom: 0.35, spin: 0.15, hueDrift: 0.5, warp: 0.1, blur: 0, split: 0.7 }, fx: { mode: 'spectrum', spin: 0.1 } },
-  { id: 'smoke', name: 'Smoke', blurb: 'Soft, slow and drifting', p: { trails: 0.95, zoom: -0.05, spin: 0.03, hueDrift: -0.05, flow: 0.8, driftY: 0.3, blur: 0.6, tint: 0.3 }, fx: { mode: 'ramp', spin: -0.02 } },
-  { id: 'kaleido', name: 'Kaleido', blurb: 'Six mirrored wedges, turning', p: { trails: 0.9, zoom: 0.3, spin: 0.25, mirror: 6, hueDrift: 0.2, tint: 0.2, bloom: 0.3 }, fx: { mode: 'spectrum', spin: 0.05 } },
-  { id: 'neon', name: 'Neon', blurb: 'Saturated glow on black', p: { trails: 0.85, zoom: 0.2, spin: 0.05, bloom: 0.8, sat: 1.6, hueDrift: 0.1, tint: 0.4 }, fx: { mode: 'spectrum', spin: 0.08 } },
-  { id: 'vhs', name: 'VHS', blurb: 'Scanlines, grain, colour bleed, a jolt on the beat', p: { trails: 0.8, zoom: 0.1, split: 0.5, scan: 0.6, grain: 0.5, vignette: 0.6, shake: 0.5, sat: 0.8, blur: 0.3 }, fx: { mode: 'palette', spin: 0 } },
-  { id: 'arcade', name: 'Arcade', blurb: 'Chunky pixels in a few flat colours', p: { trails: 0.75, zoom: 0.3, spin: 0.1, pixel: 0.45, poster: 0.75, sat: 1.4, invert: 1 }, fx: { mode: 'spectrum', spin: 0.04 } },
-  { id: 'split', name: 'Split bands', blurb: 'Kick pumps the zoom, mids turn it, hats shift the hue, snares flare', p: { trails: 0.88, zoom: 0, spin: 0, hueDrift: 0, tint: 0.3, bloom: 0.15 }, fx: { mode: 'spectrum', spin: 0 }, mods: { zoom: { src: 'kick', amt: 0.6 }, spin: { src: 'mid', amt: 0.35 }, hueDrift: { src: 'hat', amt: 0.6 }, bloom: { src: 'snare', amt: 0.7 } } },
-  { id: 'haze', name: 'Heat haze', blurb: 'Trails rise and ripple like air over a road', p: { trails: 0.93, zoom: 0, spin: 0, driftY: 0.7, warp: 0.5, flow: 0.3, blur: 0.4, tint: 0.5 }, fx: { mode: 'ramp', spin: 0.02 } },
+export type LookKind = 'Motion' | 'Colour' | 'Texture' | 'Symmetry' | 'Retro' | 'Glitch' | 'Reactive';
+export const LOOK_KINDS: LookKind[] = ['Motion', 'Colour', 'Texture', 'Symmetry', 'Retro', 'Glitch', 'Reactive'];
+
+export const LOOKS: { id: string; kind: LookKind; name: string; blurb: string; p: Partial<Params>; fx: Partial<ColourFx>; mods?: Mods }[] = [
+  { id: 'clean', kind: 'Motion', name: 'Clean', blurb: 'Short trails, palette colours', p: { trails: 0.55, zoom: 0.15, spin: 0.05, hueDrift: 0, warp: 0, blur: 0, split: 0, mirror: 0, flow: 0, driftX: 0, driftY: 0, tint: 0, bloom: 0, pixel: 0, poster: 0, sat: 1, invert: 0, shake: 0, scan: 0, vignette: 0, grain: 0 }, fx: { mode: 'palette', spin: 0 } },
+  { id: 'tunnel', kind: 'Motion', name: 'Tunnel vision', blurb: 'Long trails rushing outward', p: { trails: 0.93, zoom: 0.7, spin: 0.2, hueDrift: 0.15, warp: 0, blur: 0.2, split: 0 }, fx: { mode: 'ramp', spin: 0.05 } },
+  { id: 'liquid', kind: 'Texture', name: 'Liquid', blurb: 'Trails ripple and melt with the bass', p: { trails: 0.9, zoom: 0.1, spin: -0.1, hueDrift: 0.1, warp: 0.8, blur: 0.5, split: 0 }, fx: { mode: 'spectrum', spin: 0.03 } },
+  { id: 'prism', kind: 'Colour', name: 'Prism', blurb: 'Rainbow trails that split on every beat', p: { trails: 0.88, zoom: 0.35, spin: 0.15, hueDrift: 0.5, warp: 0.1, blur: 0, split: 0.7 }, fx: { mode: 'spectrum', spin: 0.1 } },
+  { id: 'smoke', kind: 'Texture', name: 'Smoke', blurb: 'Soft, slow and drifting', p: { trails: 0.95, zoom: -0.05, spin: 0.03, hueDrift: -0.05, flow: 0.8, driftY: 0.3, blur: 0.6, tint: 0.3 }, fx: { mode: 'ramp', spin: -0.02 } },
+  { id: 'kaleido', kind: 'Symmetry', name: 'Kaleido', blurb: 'Six mirrored wedges, turning', p: { trails: 0.9, zoom: 0.3, spin: 0.25, mirror: 6, hueDrift: 0.2, tint: 0.2, bloom: 0.3 }, fx: { mode: 'spectrum', spin: 0.05 } },
+  { id: 'neon', kind: 'Colour', name: 'Neon', blurb: 'Saturated glow on black', p: { trails: 0.85, zoom: 0.2, spin: 0.05, bloom: 0.8, sat: 1.6, hueDrift: 0.1, tint: 0.4 }, fx: { mode: 'spectrum', spin: 0.08 } },
+  { id: 'vhs', kind: 'Retro', name: 'VHS', blurb: 'Scanlines, grain, colour bleed, a jolt on the beat', p: { trails: 0.8, zoom: 0.1, split: 0.5, scan: 0.6, grain: 0.5, vignette: 0.6, shake: 0.5, sat: 0.8, blur: 0.3 }, fx: { mode: 'palette', spin: 0 } },
+  { id: 'arcade', kind: 'Retro', name: 'Arcade', blurb: 'Chunky pixels in a few flat colours', p: { trails: 0.75, zoom: 0.3, spin: 0.1, pixel: 0.45, poster: 0.75, sat: 1.4, invert: 1 }, fx: { mode: 'spectrum', spin: 0.04 } },
+  { id: 'split', kind: 'Reactive', name: 'Split bands', blurb: 'Kick pumps the zoom, mids turn it, hats shift the hue, snares flare', p: { trails: 0.88, zoom: 0, spin: 0, hueDrift: 0, tint: 0.3, bloom: 0.15 }, fx: { mode: 'spectrum', spin: 0 }, mods: { zoom: { src: 'kick', amt: 0.6 }, spin: { src: 'mid', amt: 0.35 }, hueDrift: { src: 'hat', amt: 0.6 }, bloom: { src: 'snare', amt: 0.7 } } },
+  { id: 'haze', kind: 'Texture', name: 'Heat haze', blurb: 'Trails rise and ripple like air over a road', p: { trails: 0.93, zoom: 0, spin: 0, driftY: 0.7, warp: 0.5, flow: 0.3, blur: 0.4, tint: 0.5 }, fx: { mode: 'ramp', spin: 0.02 } },
+  // ---- motion ----
+  { id: 'hyperspace', kind: 'Motion', name: 'Hyperspace', blurb: 'Everything streaks outward at full speed', p: { trails: 0.95, zoom: 1, blur: 0.3, split: 0.2, vignette: 0.5 }, fx: { mode: 'ramp', spin: 0.04 } },
+  { id: 'implode', kind: 'Motion', name: 'Implode', blurb: 'Trails fall back into the centre', p: { trails: 0.92, zoom: -0.6, spin: 0.15, tint: 0.3, bloom: 0.2 }, fx: { mode: 'palette' } },
+  { id: 'vortex', kind: 'Motion', name: 'Vortex', blurb: 'A fast spiral outward through the rainbow', p: { trails: 0.94, zoom: 0.25, spin: 0.8, warp: 0.2, hueDrift: 0.2 }, fx: { mode: 'spectrum', spin: 0.05 } },
+  { id: 'whirlpool', kind: 'Motion', name: 'Whirlpool', blurb: 'Swirls down the drain, the other way round', p: { trails: 0.95, zoom: -0.35, spin: -0.6, flow: 0.4, blur: 0.3 }, fx: { mode: 'ramp', spin: -0.03 } },
+  { id: 'waterfall', kind: 'Motion', name: 'Waterfall', blurb: 'Trails pour down the screen', p: { trails: 0.93, zoom: 0, spin: 0, driftY: -0.8, blur: 0.2, tint: 0.4 }, fx: { mode: 'palette' } },
+  { id: 'wind', kind: 'Motion', name: 'Crosswind', blurb: 'Trails blown off to the side', p: { trails: 0.92, zoom: 0, spin: 0, driftX: 0.8, flow: 0.3, blur: 0.3 }, fx: { mode: 'ramp', spin: 0.02 } },
+  { id: 'orbit', kind: 'Motion', name: 'Slow orbit', blurb: 'Long, calm trails turning gently', p: { trails: 0.96, zoom: 0.05, spin: 0.12, blur: 0.15, vignette: 0.4 }, fx: { mode: 'palette' } },
+  { id: 'echo', kind: 'Motion', name: 'Echo', blurb: 'Crisp copies stepping out and fading to the accent', p: { trails: 0.8, zoom: 0.45, spin: 0, tint: 0.6, bloom: 0.1 }, fx: { mode: 'palette' } },
+  { id: 'exposure', kind: 'Motion', name: 'Long exposure', blurb: 'Nothing moves but the scene, and it all stays', p: { trails: 0.97, zoom: 0, spin: 0, tint: 0.2 }, fx: { mode: 'palette' } },
+  // ---- colour ----
+  { id: 'aurora', kind: 'Colour', name: 'Aurora', blurb: 'Curtains of colour rising and rippling', p: { trails: 0.95, zoom: 0, spin: 0, driftY: 0.4, warp: 0.4, flow: 0.5, blur: 0.5, hueDrift: 0.3, bloom: 0.4 }, fx: { mode: 'spectrum', spin: 0.03 } },
+  { id: 'sunset', kind: 'Colour', name: 'Sunset', blurb: 'Warm trails ageing into the accent', p: { trails: 0.9, zoom: 0.2, tint: 0.8, hueDrift: -0.1, bloom: 0.3, sat: 1.3, vignette: 0.5 }, fx: { mode: 'ramp' } },
+  { id: 'ice', kind: 'Colour', name: 'Ice', blurb: 'Pale, cold and glowing', p: { trails: 0.9, zoom: 0.15, sat: 0.5, bloom: 0.5, tint: 0.3, hueDrift: 0.05 }, fx: { mode: 'ramp' } },
+  { id: 'inkwash', kind: 'Colour', name: 'Ink wash', blurb: 'Black and white, soft and bleeding', p: { trails: 0.93, zoom: 0.05, sat: 0, blur: 0.6, flow: 0.3, grain: 0.2 }, fx: { mode: 'palette' } },
+  { id: 'thermal', kind: 'Colour', name: 'Thermal', blurb: 'Flat heat-camera bands', p: { trails: 0.9, zoom: 0.2, poster: 0.5, sat: 1.6, hueDrift: 0.4, bloom: 0.2 }, fx: { mode: 'spectrum', shift: 0.6 } },
+  { id: 'acid', kind: 'Colour', name: 'Acid', blurb: 'Every colour at once, melting', p: { trails: 0.93, zoom: 0.4, spin: 0.3, hueDrift: 1, warp: 0.3, sat: 1.8, split: 0.3 }, fx: { mode: 'spectrum', spin: 0.2 } },
+  { id: 'gilded', kind: 'Colour', name: 'Gilded', blurb: 'Trails turn to glowing accent', p: { trails: 0.9, zoom: 0.1, tint: 0.9, bloom: 0.6, sat: 1.2 }, fx: { mode: 'palette' } },
+  { id: 'negative', kind: 'Colour', name: 'Negative', blurb: 'The whole picture flips on every beat', p: { trails: 0.85, zoom: 0.3, invert: 1, sat: 1.2 }, fx: { mode: 'palette' } },
+  { id: 'pastel', kind: 'Colour', name: 'Pastel', blurb: 'Soft, washed-out colour with a haze', p: { trails: 0.92, zoom: 0.1, sat: 0.6, bloom: 0.7, blur: 0.4 }, fx: { mode: 'ramp', spin: 0.02 } },
+  // ---- texture ----
+  { id: 'inkwater', kind: 'Texture', name: 'Ink in water', blurb: 'Clouds that curl and spread', p: { trails: 0.96, zoom: -0.05, flow: 1, blur: 0.7, warp: 0.2, tint: 0.2 }, fx: { mode: 'ramp', spin: 0.01 } },
+  { id: 'dream', kind: 'Texture', name: 'Dream', blurb: 'Blurred, glowing and slow', p: { trails: 0.94, zoom: 0.1, blur: 0.8, bloom: 0.7, sat: 0.8, vignette: 0.5 }, fx: { mode: 'palette' } },
+  { id: 'oil', kind: 'Texture', name: 'Oil slick', blurb: 'Rainbow sheen that swims with the bass', p: { trails: 0.95, zoom: 0, warp: 1, flow: 0.6, hueDrift: 0.6, sat: 1.4 }, fx: { mode: 'spectrum', spin: 0.04 } },
+  { id: 'silk', kind: 'Texture', name: 'Silk', blurb: 'Smooth folds, mirrored down the middle', p: { trails: 0.96, zoom: 0, spin: 0.1, flow: 0.7, blur: 0.3, mirror: 2 }, fx: { mode: 'ramp' } },
+  { id: 'bonfire', kind: 'Texture', name: 'Bonfire', blurb: 'Trails rise like flames and glow', p: { trails: 0.93, zoom: 0, spin: 0, driftY: 0.9, flow: 0.6, warp: 0.3, tint: 0.8, bloom: 0.5, hueDrift: -0.15 }, fx: { mode: 'ramp' } },
+  { id: 'glass', kind: 'Texture', name: 'Rain on glass', blurb: 'Running, rippled and a little grainy', p: { trails: 0.94, zoom: 0, spin: 0, driftY: -0.4, warp: 0.6, blur: 0.5, grain: 0.2, vignette: 0.3 }, fx: { mode: 'palette' } },
+  // ---- symmetry ----
+  { id: 'mandala', kind: 'Symmetry', name: 'Mandala', blurb: 'Eight wedges blooming outward', p: { trails: 0.93, zoom: 0.5, spin: 0.1, mirror: 8, bloom: 0.4, hueDrift: 0.2 }, fx: { mode: 'spectrum', spin: 0.04 } },
+  { id: 'snowflake', kind: 'Symmetry', name: 'Snowflake', blurb: 'Six cold arms drawing inward', p: { trails: 0.9, zoom: -0.3, mirror: 6, sat: 0.4, bloom: 0.5 }, fx: { mode: 'palette' } },
+  { id: 'mirrors', kind: 'Symmetry', name: 'Hall of mirrors', blurb: 'Folded in half and rushing away', p: { trails: 0.94, zoom: 0.8, spin: 0, mirror: 2, tint: 0.3 }, fx: { mode: 'palette' } },
+  { id: 'rose', kind: 'Symmetry', name: 'Rose window', blurb: 'Twelve flat-coloured panes, turning', p: { trails: 0.92, zoom: 0.2, spin: 0.3, mirror: 12, poster: 0.4, sat: 1.5, vignette: 0.7 }, fx: { mode: 'spectrum', spin: 0.06 } },
+  { id: 'tri', kind: 'Symmetry', name: 'Triskele', blurb: 'Three arms spinning hard', p: { trails: 0.9, zoom: 0.3, spin: 0.7, mirror: 3, split: 0.2 }, fx: { mode: 'ramp', spin: 0.05 } },
+  // ---- retro ----
+  { id: 'crt', kind: 'Retro', name: 'CRT', blurb: 'Glowing phosphor behind curved glass', p: { trails: 0.8, zoom: 0.1, scan: 0.9, vignette: 0.8, bloom: 0.4, grain: 0.2, sat: 1.2, blur: 0.1 }, fx: { mode: 'palette' } },
+  { id: 'handheld', kind: 'Retro', name: 'Handheld', blurb: 'Four shades of one colour in big pixels', p: { trails: 0.7, zoom: 0.2, pixel: 0.55, poster: 0.85, sat: 0, tint: 0.6 }, fx: { mode: 'palette' } },
+  { id: 'film', kind: 'Retro', name: '16mm', blurb: 'Grain, a soft edge and a jolt now and then', p: { trails: 0.85, zoom: 0.1, grain: 0.8, vignette: 0.7, sat: 0.7, shake: 0.2, blur: 0.2, tint: 0.2 }, fx: { mode: 'palette' } },
+  { id: 'xerox', kind: 'Retro', name: 'Photocopy', blurb: 'Hard black and white with toner noise', p: { trails: 0.8, zoom: 0.15, poster: 1, sat: 0, grain: 0.6, split: 0.1, shake: 0.1 }, fx: { mode: 'palette' } },
+  { id: 'teletext', kind: 'Retro', name: 'Teletext', blurb: 'Blocky, loud and full of lines', p: { trails: 0.6, zoom: 0.1, pixel: 0.7, poster: 1, sat: 2, scan: 0.4 }, fx: { mode: 'spectrum', spin: 0.03 } },
+  { id: 'phosphor', kind: 'Retro', name: 'Phosphor', blurb: 'A lab scope: still, long glow, faint lines', p: { trails: 0.95, zoom: 0, spin: 0, bloom: 0.8, scan: 0.3, tint: 0.2, sat: 1.2 }, fx: { mode: 'palette' } },
+  // ---- glitch ----
+  { id: 'datamosh', kind: 'Glitch', name: 'Datamosh', blurb: 'Smeared, split and pixel-torn', p: { trails: 0.96, zoom: 0.1, warp: 0.5, split: 0.8, pixel: 0.2, shake: 0.6, flow: 0.3 }, fx: { mode: 'palette' } },
+  { id: 'broken', kind: 'Glitch', name: 'Broken signal', blurb: 'Lines, noise and a flipped frame on each beat', p: { trails: 0.8, zoom: 0.1, split: 1, scan: 0.7, shake: 0.8, grain: 0.4, invert: 1 }, fx: { mode: 'palette' } },
+  { id: 'stutter', kind: 'Glitch', name: 'Stutter', blurb: 'Hard shakes and flat blocks', p: { trails: 0.85, zoom: 0.2, pixel: 0.3, split: 0.5, shake: 1, poster: 0.5 }, fx: { mode: 'ramp' } },
+  { id: 'bleed', kind: 'Glitch', name: 'Chroma bleed', blurb: 'Colours slide apart and smudge', p: { trails: 0.92, zoom: 0.2, split: 0.9, blur: 0.4, sat: 1.5 }, fx: { mode: 'spectrum', spin: 0.02 } },
+  // ---- reactive: controls routed to the bands ----
+  { id: 'pump', kind: 'Reactive', name: 'Pump', blurb: 'The kick punches the zoom and the glow', p: { trails: 0.9, zoom: 0, spin: 0.05, bloom: 0.1 }, fx: { mode: 'ramp' }, mods: { zoom: { src: 'kick', amt: 0.8 }, bloom: { src: 'kick', amt: 0.6 } } },
+  { id: 'crack', kind: 'Reactive', name: 'Snare crack', blurb: 'Snares split and shake, hats add grit', p: { trails: 0.85, zoom: 0.2, scan: 0.3 }, fx: { mode: 'palette' }, mods: { split: { src: 'snare', amt: 0.9 }, shake: { src: 'snare', amt: 0.8 }, grain: { src: 'hat', amt: 0.6 } } },
+  { id: 'breathe', kind: 'Reactive', name: 'Breathe', blurb: 'Trails grow and glow with the loudness', p: { trails: 0.7, zoom: 0, blur: 0.3 }, fx: { mode: 'ramp', spin: 0.02 }, mods: { trails: { src: 'level', amt: 0.25 }, zoom: { src: 'level', amt: 0.5 }, bloom: { src: 'bass', amt: 0.5 } } },
+  { id: 'sparkle', kind: 'Reactive', name: 'Hat sparkle', blurb: 'Hats flare and shift the colour, kicks push out', p: { trails: 0.9, zoom: 0.1, tint: 0.2 }, fx: { mode: 'spectrum' }, mods: { bloom: { src: 'hat', amt: 0.8 }, hueDrift: { src: 'hat', amt: 0.7 }, zoom: { src: 'kick', amt: 0.4 } } },
+  { id: 'quake', kind: 'Reactive', name: 'Bass quake', blurb: 'Low end bends and shakes the picture', p: { trails: 0.9, zoom: 0.1 }, fx: { mode: 'palette' }, mods: { warp: { src: 'bass', amt: 0.9 }, shake: { src: 'kick', amt: 1 }, split: { src: 'bass', amt: 0.4 } } },
+  { id: 'beatfold', kind: 'Reactive', name: 'Beat kaleido', blurb: 'More mirrors snap in on each kick', p: { trails: 0.9, zoom: 0.3, spin: 0.2, mirror: 4 }, fx: { mode: 'spectrum', spin: 0.04 }, mods: { mirror: { src: 'kick', amt: 0.5 } } },
+  { id: 'drop', kind: 'Reactive', name: 'The drop', blurb: 'Kicks pixelate, snares flatten, bass drives the zoom', p: { trails: 0.88, zoom: 0, sat: 1.3 }, fx: { mode: 'spectrum' }, mods: { pixel: { src: 'kick', amt: 0.6 }, poster: { src: 'snare', amt: 0.8 }, zoom: { src: 'bass', amt: 0.7 } } },
+  { id: 'currents', kind: 'Reactive', name: 'Currents', blurb: 'Mids lift the trails, highs push them sideways, bass ripples', p: { trails: 0.94, zoom: 0, flow: 0.3, blur: 0.2 }, fx: { mode: 'ramp' }, mods: { driftY: { src: 'mid', amt: 0.8 }, driftX: { src: 'treble', amt: 0.5 }, warp: { src: 'bass', amt: 0.5 } } },
 ];

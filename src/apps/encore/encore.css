@@ -26,3 +26,13 @@
 .en-band b { display: block; height: 100%; background: var(--c-primary); transition: width 80ms linear; }
 .en-band em { width: 8px; height: 8px; border-radius: 50%; background: var(--c-fill-secondary, var(--c-border)); }
 .en-band em.on { background: var(--c-error, #ff4d4f); box-shadow: 0 0 6px var(--c-error, #ff4d4f); }
+
+/* look kind filter */
+.en-chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 8px 8px; }
+.en-chips button {
+  height: 22px; padding: 0 8px; border: 1px solid var(--c-border); border-radius: 11px;
+  background: transparent; color: var(--c-text-secondary); font-size: var(--fs-sm); cursor: pointer;
+}
+.en-chips button:hover { color: var(--c-text); border-color: var(--c-primary); }
+.en-chips button.on { background: var(--c-primary); border-color: var(--c-primary); color: #fff; }
+.en-chips .en-chip-dice { border-style: dashed; }
