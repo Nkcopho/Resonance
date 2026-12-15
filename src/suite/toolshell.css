@@ -1,0 +1,157 @@
+/* The suite tool layout for native tools (ToolShell.tsx). Same metrics as
+   Sketchbook, Tessera and the framed tools: see the spec at the top of
+   public/tools/bridge.css. */
+.tshell { height: 100%; display: flex; flex-direction: column; }
+.tshell-body { position: relative; flex: 1; min-height: 0; display: flex; }
+
+/* ---------- panels ---------- */
+.tshell-sider { flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--c-bg-container); }
+.tshell-sider[hidden] { display: none; }
+.tshell-left { width: var(--inspector-w); border-right: 1px solid var(--c-border-secondary); }
+.tshell-right { width: var(--inspector-w); border-left: 1px solid var(--c-border-secondary); overflow-y: auto; }
+.tshell-left-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.tshell-left-foot { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 10px 16px; border-top: 1px solid var(--c-border-secondary); }
+.tshell-pad { padding: 12px 12px 8px; }
+.tshell-pad .seg { display: flex; }
+.tshell-pad .seg > button { flex: 1; }
+.tshell-list { padding: 0 8px 8px; }
+
+.tshell-group { margin-bottom: 8px; }
+.tshell-group-title { padding: 8px 8px 4px; font-size: var(--fs-sm); color: var(--c-text-tertiary); }
+.tshell-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 8px 4px 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--motion), color var(--motion);
+}
+.tshell-item:hover { background: var(--c-fill-tertiary); }
+.tshell-item.on { background: var(--c-primary-bg); color: var(--c-primary); }
+.tshell-item-code {
+  flex: none;
+  min-width: 52px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--c-fill-tertiary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+.tshell-item.on .tshell-item-code { background: transparent; font-weight: 600; }
+.tshell-item-name { flex: none; font-weight: 500; min-width: 84px; }
+.tshell-item-blurb { flex: 1; min-width: 0; font-size: var(--fs-sm); color: var(--c-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tshell-item.on .tshell-item-blurb { color: inherit; }
+
+.tshell-inspector-head { display: flex; align-items: flex-start; justify-content: space-between; padding: 14px 16px 12px; border-bottom: 1px solid var(--c-border-secondary); }
+.tshell-inspector-title { font-weight: 600; font-size: 15px; }
+
+/* ---------- stage column ---------- */
+.tshell-center { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tool-toolbar .gap { flex: 1; }
+.tshell-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 16px 16px 48px;
+  background:
+    radial-gradient(circle at 1px 1px, var(--c-fill-secondary) 1px, transparent 0) 0 0 / 20px 20px,
+    var(--c-stage);
+  overflow: hidden;
+}
+.tshell-host { position: relative; width: 100%; height: 100%; border-radius: var(--radius); box-shadow: var(--shadow-2); overflow: hidden; }
+.tshell-host > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.tshell-stage.bleed { padding: 0 0 32px; }
+.tshell-stage.bleed .tshell-host { border-radius: 0; box-shadow: none; }
+.tshell-hint {
+  position: absolute;
+  top: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  background: var(--c-bg-elevated);
+  box-shadow: var(--shadow-1);
+  font-size: var(--fs-sm);
+  color: var(--c-text-secondary);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.tshell-status {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 32px;
+  padding: 0 16px;
+  font-size: var(--fs-sm);
+  color: var(--c-text-tertiary);
+  background: var(--c-bg-container);
+  border-top: 1px solid var(--c-border-secondary);
+}
+.tshell-status-name { color: var(--c-text); font-weight: 500; flex: none; }
+.tshell-status-blurb { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tshell-status-meta { flex: none; }
+
+/* ---------- shared inspector widgets ---------- */
+.tshell-swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+.tshell-swatch { display: grid; gap: 4px; justify-items: center; padding: 0; border: 0; background: none; cursor: pointer; font-size: 11px; color: var(--c-text-secondary); }
+.tshell-swatch .sw { position: relative; width: 100%; aspect-ratio: 1.4; border-radius: var(--radius); box-shadow: inset 0 0 0 1px var(--c-fill-secondary); transition: box-shadow var(--motion); }
+.tshell-swatch .sw i { position: absolute; bottom: 6px; width: 10px; height: 10px; border-radius: 50%; }
+.tshell-swatch .sw i:first-child { left: 8px; }
+.tshell-swatch .sw i:last-child { left: 20px; }
+.tshell-swatch:hover .sw { box-shadow: 0 0 0 2px var(--c-primary-border); }
+.tshell-swatch.on .sw { box-shadow: 0 0 0 2px var(--c-primary); }
+.tshell-swatch.on { color: var(--c-text); }
+.tshell-meter { display: flex; align-items: flex-end; gap: 3px; height: 40px; margin: 4px 0 12px; }
+.tshell-meter i { flex: 1; min-height: 2px; border-radius: 2px; background: var(--c-primary-border); transition: height 60ms linear; }
+.tshell-meter i.hot { background: var(--c-primary); }
+.tshell-rec { display: inline-flex; align-items: center; gap: 6px; color: var(--c-error); font-variant-numeric: tabular-nums; }
+.tshell-rec::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: tshell-blink 1s steps(2) infinite; }
+@keyframes tshell-blink { 50% { opacity: 0.2; } }
+
+/* ---------- export dialog ---------- */
+.tshell-export { display: grid; grid-template-columns: 240px 1fr; gap: 20px; }
+.tshell-export-formats { display: grid; gap: 4px; align-content: start; }
+.tshell-export-format { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid transparent; border-radius: var(--radius); background: transparent; text-align: left; cursor: pointer; }
+.tshell-export-format svg { margin-top: 3px; flex: none; color: var(--c-text-tertiary); }
+.tshell-export-format b { display: block; font-weight: 500; }
+.tshell-export-format small { display: block; color: var(--c-text-tertiary); font-size: var(--fs-sm); line-height: 1.4; }
+.tshell-export-format:hover { background: var(--c-fill-tertiary); }
+.tshell-export-format.on { background: var(--c-primary-bg); border-color: var(--c-primary-border); }
+.tshell-export-format.on svg, .tshell-export-format.on b { color: var(--c-primary); }
+.tshell-export-format:disabled { opacity: 0.5; cursor: not-allowed; }
+.tshell-export-opts { min-width: 0; padding-top: 4px; }
+
+/* ---------- responsive ---------- */
+.tshell .show-sm { display: none !important; }
+.tshell-scrim { display: none; }
+@media (max-width: 900px) {
+  .tshell-left { position: absolute; z-index: 15; top: 0; bottom: 0; left: 0; box-shadow: var(--shadow-2); }
+  .tshell.left-open .tshell-scrim { display: block; position: absolute; inset: 0; z-index: 14; background: rgba(0, 0, 0, 0.25); }
+}
+@media (max-width: 720px) {
+  .tshell .hide-sm { display: none !important; }
+  .tshell .show-sm { display: inline-flex !important; }
+  .tshell-right { position: absolute; z-index: 15; top: 0; bottom: 0; right: 0; width: min(var(--inspector-w), 92vw); box-shadow: var(--shadow-2); }
+  .tshell.right-open .tshell-scrim { display: block; position: absolute; inset: 0; z-index: 14; background: rgba(0, 0, 0, 0.25); }
+  .tshell-status-blurb { display: none; }
+  .tshell-stage { padding: 8px 8px 40px; }
+  .tshell-export { grid-template-columns: 1fr; }
+}
+/* toolbar segmented controls keep their labels whole */
+.tool-toolbar .seg { flex: none; }
+.tool-toolbar .seg button { flex: none; }
+/* narrow screens: the toolbar scrolls sideways instead of clipping */
+.tshell .tool-toolbar { overflow-x: auto; scrollbar-width: none; }
+.tshell .tool-toolbar::-webkit-scrollbar { display: none; }
+.tshell .tool-toolbar > * { flex-shrink: 0; }
