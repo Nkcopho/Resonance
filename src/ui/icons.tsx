@@ -99,3 +99,6 @@ export const IconPencil = (p: P) => <I {...p}><path d="M10.5 2.5l3 3-8 8H2.5v-3z
 export const IconUndo = (p: P) => <I {...p}><path d="M5.5 3L2.5 6l3 3M2.5 6H10a3.5 3.5 0 0 1 0 7H7" /></I>;
 export const IconAffector = (p: P) => <I {...p}><circle cx="8" cy="8" r="2" /><path d="M8 2.5a5.5 5.5 0 0 1 5.5 5.5M13.5 8l-1.5-1.3M13.5 8l1-1.6M8 13.5A5.5 5.5 0 0 1 2.5 8M2.5 8l1.5 1.3M2.5 8l-1 1.6" /></I>;
 export const IconTrash = (p: P) => <I {...p}><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" /></I>;
+export const IconRedo = (p: P) => <I {...p}><path d="M10.5 3l3 3-3 3M13.5 6H6a3.5 3.5 0 0 0 0 7h3" /></I>;
+export const IconEraser = (p: P) => <I {...p}><path d="M6 13.5h7.5M9.5 2.8l3.7 3.7a1 1 0 0 1 0 1.4L7.6 13.5H5L2.8 11.3a1 1 0 0 1 0-1.4l5.3-5.3z" /><path d="M5.6 6.4l4 4" /></I>;
+export const IconLine = (p: P) => <I {...p}><path d="M3.5 12.5l9-9" /><circle cx="3.5" cy="12.5" r="1.2" /><circle cx="12.5" cy="3.5" r="1.2" /></I>;

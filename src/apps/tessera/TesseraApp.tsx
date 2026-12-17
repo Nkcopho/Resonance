@@ -12,9 +12,9 @@
 // stage with a status bar, inspector right; both panels collapse.
 // ---------------------------------------------------------------------------
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createEngine, type TesseraEngine } from './engine/engine';
+import { createEngine, type DrawTool, type TesseraEngine } from './engine/engine';
 import { DEFAULTS, decodeSettings, encodeSettings, sanitize, type Family, type Settings } from './engine/state';
-import { GROUPS, LATTICE_NAMES, getGroup, type LatticeKind, type MotifKind } from './engine/wallpaper';
+import { GROUPS, LATTICE_NAMES, getGroup, type LatticeKind, type MotifKind, type Stroke } from './engine/wallpaper';
 import { TILINGS, getTiling, type IslamicStyle } from './engine/islamic';
 import { TRUCHET_SETS, type TruchetSet } from './engine/truchet';
 import { renderTile, tileSvg } from './engine/render';
@@ -24,7 +24,7 @@ import type { Command } from '../../ui/CommandPalette';
 import { Button, Modal, Panel, Segmented, Select, Slider, Switch } from '../../ui/components';
 import {
   IconDice, IconDownload, IconGrid, IconImage, IconPalette, IconPanelLeft, IconPanelRight, IconPencil,
-  IconReset, IconShare, IconSliders, IconStar, IconUndo, IconVector, IconClose,
+  IconReset, IconShare, IconSliders, IconStar, IconUndo, IconRedo, IconVector, IconClose, IconEraser, IconLine,
 } from '../../ui/icons';
 import { PALETTES, getPalette } from '../../shared/palettes';
 import { useRoute, absoluteUrl, replaceQuery } from '../../shared/router';
@@ -84,6 +84,14 @@ export default function TesseraApp() {
   const [guides, setGuides] = useState(() => load('tessera:guides', false));
   const [drawOn, setDrawOn] = useState(false);
   const [drawAccent, setDrawAccent] = useState(false);
+  const [tool, setTool] = useState<DrawTool>('pen');
+  const [brush, setBrush] = useState(() => load('tessera:brush', { pen: 4, eraser: 24 }));
+  const brushSize = tool === 'eraser' ? brush.eraser : brush.pen;
+  const setBrushSize = (v: number) => setBrush((b) => (tool === 'eraser' ? { ...b, eraser: v } : { ...b, pen: v }));
+  // drawing history: each entry is a whole stroke list, so undo covers pen, line, eraser and clear
+  const past = useRef<Stroke[][]>([]);
+  const future = useRef<Stroke[][]>([]);
+  const [, bumpHistory] = useState(0);
   const [leftOpen, setLeftOpen] = useState(() => load('tessera:left', window.innerWidth > 900));
   const [rightOpen, setRightOpen] = useState(() => load('tessera:right', window.innerWidth > 720));
   const [exportOpen, setExportOpen] = useState(false);
@@ -95,6 +103,12 @@ export default function TesseraApp() {
   settingsRef.current = settings;
 
   const update = useCallback((fn: (s: Settings) => Settings) => setSettings((s) => fn(s)), []);
+  const commitStrokes = useCallback((next: Stroke[]) => {
+    past.current = [...past.current.slice(-99), settingsRef.current.wp.strokes];
+    future.current = [];
+    bumpHistory((n) => n + 1);
+    setSettings((s) => ({ ...s, wp: { ...s.wp, strokes: next } }));
+  }, []);
   const setWp = (patch: Partial<Settings['wp']>) => update((s) => ({ ...s, wp: { ...s.wp, ...patch } }));
   const setIs = (patch: Partial<Settings['is']>) => update((s) => ({ ...s, is: { ...s.is, ...patch } }));
   const setTr = (patch: Partial<Settings['tr']>) => update((s) => ({ ...s, tr: { ...s.tr, ...patch } }));
@@ -104,7 +118,8 @@ export default function TesseraApp() {
     const host = hostRef.current;
     if (!host) return;
     const e = createEngine(host, {
-      onStroke: (st) => update((s) => ({ ...s, wp: { ...s.wp, strokes: [...s.wp.strokes, st] } })),
+      onStroke: (st) => commitStrokes([...settingsRef.current.wp.strokes, st]),
+      onStrokes: (all) => commitStrokes(all),
       onZoom: (z) => update((s) => ({ ...s, zoom: z })),
     });
     engineRef.current = e;
@@ -124,7 +139,8 @@ export default function TesseraApp() {
   }, [settings]);
   useEffect(() => { engineRef.current?.setGuides(guides); save('tessera:guides', guides); }, [guides]);
   const canDraw = settings.family === 'wallpaper';
-  useEffect(() => { engineRef.current?.setDraw(drawOn && canDraw, drawAccent); }, [drawOn, drawAccent, canDraw]);
+  useEffect(() => { engineRef.current?.setDraw(drawOn && canDraw, { tool, accent: drawAccent, size: brushSize }); }, [drawOn, drawAccent, canDraw, tool, brushSize]);
+  useEffect(() => save('tessera:brush', brush), [brush]);
   useEffect(() => {
     const t = setTimeout(() => save('tessera:session', settings), 400);
     return () => clearTimeout(t);
@@ -135,14 +151,25 @@ export default function TesseraApp() {
   // ---- actions ----------------------------------------------------------------
   const newSeed = () => update((s) => ({ ...s, seed: Math.floor(Math.random() * 1e9) }));
   const undo = () => {
-    if (!settingsRef.current.wp.strokes.length) return;
-    setWp({ strokes: settingsRef.current.wp.strokes.slice(0, -1) });
+    const prev = past.current.pop();
+    if (!prev) return;
+    future.current.push(settingsRef.current.wp.strokes);
+    bumpHistory((n) => n + 1);
+    setWp({ strokes: prev });
+  };
+  const redo = () => {
+    const next = future.current.pop();
+    if (!next) return;
+    past.current.push(settingsRef.current.wp.strokes);
+    bumpHistory((n) => n + 1);
+    setWp({ strokes: next });
   };
   const clearStrokes = () => {
     if (!settingsRef.current.wp.strokes.length) return;
-    setWp({ strokes: [] });
-    toast('Drawing cleared');
+    commitStrokes([]);
+    toast(`Drawing cleared. ${modLabel} Z brings it back.`);
   };
+  const pickTool = (t: DrawTool) => { setTool(t); setDrawOn(true); };
   const pick = (family: Family, id: string) => {
     update((s) => {
       if (family === 'islamic') return { ...s, family, is: { ...s.is, tiling: id } };
@@ -197,13 +224,17 @@ export default function TesseraApp() {
   };
   const quickPng = () => void exportNow('png', 1, 2048, false);
 
-  const live = useRef({ shareLink, saveToGallery, quickPng, newSeed, undo, cycle });
-  live.current = { shareLink, saveToGallery, quickPng, newSeed, undo, cycle };
+  const live = useRef({ shareLink, saveToGallery, quickPng, newSeed, undo, redo, cycle });
+  live.current = { shareLink, saveToGallery, quickPng, newSeed, undo, redo, cycle };
 
   // ---- shortcuts ------------------------------------------------------------------
   useHotkeys({
     r: newSeed,
     d: () => canDraw && setDrawOn((o) => !o),
+    p: () => canDraw && pickTool('pen'),
+    l: () => canDraw && pickTool('line'),
+    e: () => canDraw && pickTool('eraser'),
+    'mod+y': redo,
     g: () => setGuides((o) => !o),
     s: quickPng,
     h: saveToGallery,
@@ -213,7 +244,8 @@ export default function TesseraApp() {
     '3': () => setFamily('truchet'),
     '[': () => cycle(-1),
     ']': () => cycle(1),
-    'mod+z': undo,
+    // the hotkey map drops Shift on letters, so read it here for redo
+    'mod+z': (e) => (e.shiftKey ? redo() : undo()),
     'mod+b': () => setLeftOpen((o) => !o),
     'mod+.': () => setRightOpen((o) => !o),
   }, !exportOpen);
@@ -221,7 +253,11 @@ export default function TesseraApp() {
   const commands = useMemo<Command[]>(() => [
     { id: 'ts:seed', group: 'Tessera', label: 'New seed', keywords: 'random dice motif', kbd: 'R', run: () => live.current.newSeed() },
     { id: 'ts:draw', group: 'Tessera', label: 'Toggle symmetry drawing', keywords: 'pen draw sketch', kbd: 'D', run: () => setDrawOn((o) => !o) },
-    { id: 'ts:undo', group: 'Tessera', label: 'Undo last stroke', kbd: `${modLabel} Z`, run: () => live.current.undo() },
+    { id: 'ts:pen', group: 'Tessera', label: 'Pen', keywords: 'draw brush freehand', kbd: 'P', run: () => { setTool('pen'); setDrawOn(true); } },
+    { id: 'ts:line', group: 'Tessera', label: 'Straight line', keywords: 'draw ruler', kbd: 'L', run: () => { setTool('line'); setDrawOn(true); } },
+    { id: 'ts:eraser', group: 'Tessera', label: 'Eraser', keywords: 'rub out delete erase rubber', kbd: 'E', run: () => { setTool('eraser'); setDrawOn(true); } },
+    { id: 'ts:undo', group: 'Tessera', label: 'Undo', kbd: `${modLabel} Z`, run: () => live.current.undo() },
+    { id: 'ts:redo', group: 'Tessera', label: 'Redo', kbd: `${modLabel} Shift Z`, run: () => live.current.redo() },
     { id: 'ts:guides', group: 'Tessera', label: 'Show or hide the repeat cell', keywords: 'grid lattice guides', kbd: 'G', run: () => setGuides((o) => !o) },
     { id: 'ts:share', group: 'Tessera', label: 'Copy share link', keywords: 'url link', run: () => void live.current.shareLink() },
     { id: 'ts:fav', group: 'Tessera', label: 'Save to gallery', keywords: 'favourite favorite star keep', kbd: 'H', run: () => live.current.saveToGallery() },
@@ -315,17 +351,26 @@ export default function TesseraApp() {
             {canDraw ? (
               <>
                 <span className="divider-v" />
-                <Button icon={<IconPencil />} active={drawOn} tip="Draw into the motif (D)" onClick={() => setDrawOn((o) => !o)}>Draw</Button>
+                <Button icon={<IconPencil />} active={drawOn && tool === 'pen'} tip="Pen (P)" onClick={() => (drawOn && tool === 'pen' ? setDrawOn(false) : pickTool('pen'))} className="hide-sm">Pen</Button>
+                <Button iconOnly icon={<IconPencil />} active={drawOn && tool === 'pen'} tip="Pen (P)" onClick={() => (drawOn && tool === 'pen' ? setDrawOn(false) : pickTool('pen'))} className="show-sm" />
+                <Button iconOnly icon={<IconLine />} active={drawOn && tool === 'line'} tip="Straight line (L). Hold Shift to snap the angle." onClick={() => (drawOn && tool === 'line' ? setDrawOn(false) : pickTool('line'))} />
+                <Button iconOnly icon={<IconEraser />} active={drawOn && tool === 'eraser'} tip="Eraser (E)" onClick={() => (drawOn && tool === 'eraser' ? setDrawOn(false) : pickTool('eraser'))} />
                 {drawOn ? (
-                  <Segmented
-                    size="sm"
-                    value={drawAccent ? 'accent' : 'ink'}
-                    onChange={(v) => setDrawAccent(v === 'accent')}
-                    label="Pen colour"
-                    options={[{ value: 'ink', label: 'Ink' }, { value: 'accent', label: 'Accent' }]}
-                  />
+                  <>
+                    {tool !== 'eraser' ? (
+                      <Segmented
+                        size="sm"
+                        value={drawAccent ? 'accent' : 'ink'}
+                        onChange={(v) => setDrawAccent(v === 'accent')}
+                        label="Pen colour"
+                        options={[{ value: 'ink', label: 'Ink' }, { value: 'accent', label: 'Accent' }]}
+                      />
+                    ) : null}
+                  </>
                 ) : null}
-                <Button iconOnly icon={<IconUndo />} tip={`Undo stroke (${modLabel} Z)`} onClick={undo} disabled={!settings.wp.strokes.length} />
+                <span className="divider-v" />
+                <Button iconOnly icon={<IconUndo />} tip={`Undo (${modLabel} Z)`} onClick={undo} disabled={!past.current.length} />
+                <Button iconOnly icon={<IconRedo />} tip={`Redo (${modLabel} Shift Z)`} onClick={redo} disabled={!future.current.length} className="hide-sm" />
                 <Button iconOnly icon={<IconReset />} tip="Clear drawing" onClick={clearStrokes} disabled={!settings.wp.strokes.length} className="hide-sm" />
               </>
             ) : null}
@@ -334,7 +379,16 @@ export default function TesseraApp() {
           </div>
           <main className="ts-stage">
             <div className="ts-host" ref={hostRef} />
-            {drawOn && canDraw ? <div className="ts-hint">Draw anywhere. {group.name} repeats every stroke. Middle-drag to pan.</div> : null}
+            {drawOn && canDraw ? (
+              <div className="ts-hint">
+                {tool === 'eraser'
+                  ? `Rub out any copy: ${group.name} erases it everywhere.`
+                  : tool === 'line'
+                    ? `Drag a line. Shift snaps the angle. ${group.name} repeats it.`
+                    : `Draw anywhere. ${group.name} repeats every stroke.`}{' '}
+                Middle-drag to pan.
+              </div>
+            ) : null}
             <footer className="ts-status">
               <span className="ts-status-name">{info.name}</span>
               <span className="ts-status-blurb">{info.blurb}</span>
@@ -399,7 +453,26 @@ export default function TesseraApp() {
               ) : null}
               <Panel title="Drawing" icon={<IconPencil />} defaultOpen={settings.wp.strokes.length > 0}>
                 <Switch label="Draw on the stage" checked={drawOn} onChange={setDrawOn} hint="Every stroke is repeated by the symmetry group, live." />
-                <p className="field-hint">{settings.wp.strokes.length ? `${settings.wp.strokes.length} stroke${settings.wp.strokes.length === 1 ? '' : 's'}. Line weight sets the pen width.` : 'No strokes yet.'}</p>
+                <div className="field">
+                  <div className="field-head"><span className="field-label">Tool</span></div>
+                  <Segmented<DrawTool>
+                    value={tool}
+                    onChange={pickTool}
+                    label="Drawing tool"
+                    options={[{ value: 'pen', label: 'Pen' }, { value: 'line', label: 'Line' }, { value: 'eraser', label: 'Eraser' }]}
+                  />
+                </div>
+                <Slider
+                  label={tool === 'eraser' ? 'Eraser size' : 'Pen size'}
+                  value={brushSize}
+                  min={tool === 'eraser' ? 6 : 1}
+                  max={tool === 'eraser' ? 120 : 40}
+                  step={1}
+                  onChange={setBrushSize}
+                  format={(v) => `${v}px`}
+                  hint={tool === 'eraser' ? 'Erases drawn strokes only, not the generated motif.' : 'In screen pixels at the current zoom.'}
+                />
+                <p className="field-hint">{settings.wp.strokes.length ? `${settings.wp.strokes.length} stroke${settings.wp.strokes.length === 1 ? '' : 's'}.` : 'No strokes yet.'}</p>
               </Panel>
             </>
           ) : null}
