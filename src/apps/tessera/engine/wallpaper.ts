@@ -233,3 +233,10 @@ export function buildWallpaper(s: WallpaperSettings, seed: number, weight: numbe
   items.sort((x, y) => (x.fill ? 0 : 1) - (y.fill ? 0 : 1));
   return { a, b, W, H, items, guides: [{ pts: cellOutline(a, b), closed: true, stroke: 'accent', w: 1 }] };
 }
+
+/** the group's Cartesian maps and lattice, for tools that act on every copy (the eraser) */
+export function symmetryOf(s: WallpaperSettings): { a: Vec; b: Vec; ops: Affine[] } {
+  const g = getGroup(s.group);
+  const { a, b } = latticeFor(g.lattice, s.ratio, s.skew);
+  return { a, b, ops: g.ops.map((op) => toCartesian(op, a, b)) };
+}

@@ -5,3 +5,49 @@
 .tshell-stage:fullscreen { padding: 0; }
 .tshell-stage:fullscreen .tshell-host { border-radius: 0; box-shadow: none; }
 .tshell-stage:fullscreen .tshell-status, .tshell-stage:fullscreen .tshell-hint { display: none; }
+
+/* audio routing: a wave button on each control, then source + amount */
+.en-param { position: relative; }
+.en-mod-btn { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 22px; height: 20px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--c-text-quaternary, var(--c-text-tertiary)); cursor: pointer; opacity: 0.55; }
+.en-param:hover .en-mod-btn, .en-mod-btn:focus-visible { opacity: 1; }
+.en-mod-btn:hover { background: var(--c-fill-tertiary); color: var(--c-text); }
+.en-mod-btn.on { opacity: 1; color: var(--c-primary); background: var(--c-primary-bg, var(--c-fill-tertiary)); }
+.en-mod { display: grid; grid-template-columns: 92px 1fr 44px; grid-template-rows: auto 4px; align-items: center; gap: 4px 8px; margin: -4px 0 12px; padding: 6px 8px; border-radius: var(--radius-sm); background: var(--c-fill-quaternary, var(--c-fill-tertiary)); }
+.en-mod .select { height: 24px; padding: 0 4px; font-size: var(--fs-sm); }
+.en-mod input[type='range'] { width: 100%; accent-color: var(--c-primary); }
+.en-mod-amt { font-size: var(--fs-sm); color: var(--c-text-secondary); text-align: right; }
+.en-mod-live { grid-column: 1 / -1; position: relative; height: 4px; border-radius: 2px; background: var(--c-fill-secondary, var(--c-border-secondary)); }
+.en-mod-live b { position: absolute; top: -1px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--c-primary); transition: left 80ms linear; }
+
+/* band meters in the Sound list */
+.en-bands { display: grid; gap: 6px; padding: 4px 8px 10px; }
+.en-band { display: grid; grid-template-columns: 36px 1fr 10px; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--c-text-secondary); }
+.en-band i { height: 6px; border-radius: 3px; background: var(--c-fill-tertiary); overflow: hidden; }
+.en-band b { display: block; height: 100%; background: var(--c-primary); transition: width 80ms linear; }
+.en-band em { width: 8px; height: 8px; border-radius: 50%; background: var(--c-fill-secondary, var(--c-border)); }
+.en-band em.on { background: var(--c-error, #ff4d4f); box-shadow: 0 0 6px var(--c-error, #ff4d4f); }
+
+/* look kind filter */
+.en-chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 8px 8px; }
+.en-chips button {
+  height: 22px; padding: 0 8px; border: 1px solid var(--c-border); border-radius: 11px;
+  background: transparent; color: var(--c-text-secondary); font-size: var(--fs-sm); cursor: pointer;
+}
+.en-chips button:hover { color: var(--c-text); border-color: var(--c-primary); }
+.en-chips button.on { background: var(--c-primary); border-color: var(--c-primary); color: #fff; }
+.en-chips .en-chip-dice { border-style: dashed; }
+
+/* show: tempo, beat dots, alerts */
+.encore .en-tap { padding-inline: 6px; }
+.en-tap .t-mono { min-width: 28px; display: inline-block; text-align: right; }
+.en-beats { display: inline-flex; gap: 4px; align-items: center; }
+.en-beats i { width: 7px; height: 7px; border-radius: 50%; background: var(--c-fill-secondary, var(--c-border)); }
+.en-beats i.on { background: var(--c-text-secondary); }
+.en-beats.lock i.on { background: var(--c-primary); }
+.en-beats.lock i:first-child.on { background: var(--c-error, #ff4d4f); }
+.en-row { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 14px; }
+.en-alert { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-radius: var(--radius-sm); background: var(--c-error, #ff4d4f); color: #fff; font-size: var(--fs-sm); box-shadow: 0 4px 16px rgba(0,0,0,.35); }
+.en-alert .btn-text, .en-alert button:last-child { color: #fff; }
+.en-badge { position: absolute; top: 12px; right: 12px; z-index: 2; padding: 3px 10px; border-radius: 10px; background: var(--c-error, #ff4d4f); color: #fff; font-size: var(--fs-sm); pointer-events: none; }
+.en-badge.quiet { background: rgba(0,0,0,.45); color: rgba(255,255,255,.8); }
+.tshell-stage:fullscreen .en-badge.quiet { display: none; }

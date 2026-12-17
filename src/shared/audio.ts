@@ -20,6 +20,10 @@ class AudioBus {
   private recDest: MediaStreamAudioDestinationNode | null = null;
   private source: AudioNode | null = null;
   status: AudioStatus = 'off';
+  /** the context's sample rate (48 kHz until audio starts) */
+  get sampleRate(): number { return this.ctx?.sampleRate ?? 48000; }
+  /** analyser bins for sampleInto's frequency array */
+  get binHz(): number { return this.sampleRate / (this.analyser?.fftSize ?? 1024); }
 
   /** the AudioContext and analyser, created on first use */
   private ensure(): AudioContext {
@@ -127,6 +131,14 @@ class AudioBus {
     if (this.ctx && this.ctx.state !== 'closed') void this.ctx.close();
     this.ctx = null;
     this.status = 'off';
+  }
+
+  /** the mic's input: 'live', 'muted' (the device stopped sending for now), 'ended' (unplugged or revoked), or 'none' */
+  micHealth(): 'live' | 'muted' | 'ended' | 'none' {
+    const tr = this.stream?.getAudioTracks()[0];
+    if (!tr) return 'none';
+    if (tr.readyState === 'ended') return 'ended';
+    return tr.muted ? 'muted' : 'live';
   }
 
   /** fills `freq` (0..255 spectrum) and `wave` (0..255 time domain); false when no live mic */
