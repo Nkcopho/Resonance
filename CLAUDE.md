@@ -34,3 +34,14 @@
   `.tool-toolbar` over the stage, dotted stage, 32px status bar; values in
   grey mono boxes, underline panel tabs, segmented choices, switches. The
   full spec is at the top of `public/tools/bridge.css`; new tools follow it.
+  Native tools get that layout from `src/suite/ToolShell.tsx` (plus
+  `ToolWidgets.tsx` for the palette picker and export dialog): give it
+  content, not layout.
+- Shared engines: `src/shared/gl.ts` (WebGL2), `plot.ts` (polylines, SVG in
+  and out, path ordering, paper sizes, G-code), `midi.ts` (MIDI learn),
+  `recorder.ts` (WebM), `share.ts` (share links and saved sessions).
+- Colour effects: `src/shared/colour.ts` (OKLab/OKLCH, `ColourFx` with mode
+  palette / ramp / spectrum, hue rotate, palette shift, palette spin;
+  `fxPalette`, `makeRamp`, `rampStops` + `RAMP_GLSL` for shaders) and the
+  `ColourFxControls` widget in `src/suite/ColourFx.tsx`. Put it under a
+  tool's palette swatches and store it as `fx` in the tool's settings.

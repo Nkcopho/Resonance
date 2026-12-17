@@ -14,6 +14,11 @@ shape, record and export.
 | **Nodal** | Accurate vibrating-plate and acoustic-box lab. | Ready (phase 2) |
 | **Fractal Bloom** | Recursive 3D forms, camera paths, audio-reactive growth and seamless loop exports (WebM, PNG frames, SVG). | Ready (phase 3) |
 | **Tessera** *(working name)* | Seamless patterns: all 17 wallpaper symmetry groups with a motif you can draw into, Islamic star patterns (Hankin's method on 7 tilings) and Truchet tiles. Exports a seamless PNG or layered SVG repeat. | New |
+| **Morphogen** *(working name)* | Reaction-diffusion (Gray-Scott Turing patterns) on the GPU: 12 regimes, a parameter map, a chemical brush, regimes that blend across the plate. Seamless PNG, contour SVG and video. | New |
+| **Pendula** *(working name)* | Harmonograph and wave line art: Lissajous figures, lateral and rotary harmonographs, stacked waves. One continuous pen line, plotter SVG on real paper sizes. | New |
+| **Encore** *(working name)* | Live audio visuals to perform with: twenty scenes driven by the mic, an audio file or a demo signal; MIDI learn for every control, pads switch scenes, full-screen Perform, video recording with sound. | New |
+| **Fragment** *(working name)* | Live GLSL shader playground: compiles as you type, comments turn uniforms into sliders, palette and mic built in, Shadertoy `mainImage` runs as-is, print-size stills. | New |
+| **Platen** *(working name)* | Plotter and print prep: SVGs from any tool or any image become clean pen paths on paper (hatching, squiggle, contours, spiral), simplified, joined and reordered. Layered SVG, per-pen ZIP, G-code. | New |
 
 Tool names are working names; change them in `src/suite/tools.ts`.
 
@@ -40,18 +45,28 @@ sub-folder, or a desktop webview.
 ```
 src/
   main.tsx, App.tsx        entry + hash router (#/, #/sketchbook, ...)
-  suite/                   tool registry, suite header, command registry
+  suite/                   tool registry, suite header, command registry,
+                           ToolShell (the standard tool layout) and shared
+                           inspector widgets (palette picker, export dialog)
   home/                    the launcher screen
   ui/                      design system: Ant-style tokens, components,
                            icons, command palette (no UI library at runtime)
   shared/                  toolkit every tool uses: palettes, file saving,
-                           share-link codec, router, theme, audio bus,
-                           hotkeys, storage, toasts, gallery, PWA
+                           share-link codec, router, theme, audio bus
+                           (mic or file), MIDI bus, WebGL helpers, plot
+                           geometry (SVG in/out, path ordering, G-code),
+                           video recorder, hotkeys, storage, toasts,
+                           gallery, PWA
   apps/sketch/             Sketchbook
     SketchApp.tsx          the tool's UI
     engine/                p5 render loop + 24 generators ("modes")
   apps/framed/             Cymatica, Nodal, Fractal Bloom hosts (see "Framed tools")
   apps/tessera/            Tessera: pattern engine (engine/) and its panels
+  apps/morphogen/          Morphogen: WebGL2 reaction-diffusion engine + UI
+  apps/pendula/            Pendula: harmonograph curves + 2D renderer
+  apps/encore/             Encore: audio features, scenes, MIDI learn
+  apps/fragment/           Fragment: shader runner, starter sketches, editor
+  apps/platen/             Platen: image-to-line methods, paper pipeline, preview
 public/tools/
   bridge.js, bridge.css    connects a framed tool to the suite
   cymatica/, nodal/,       the tools' own pages (generated, see below)

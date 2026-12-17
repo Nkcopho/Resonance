@@ -6,7 +6,7 @@
 // Names are working names: change them here and the whole suite follows.
 // ---------------------------------------------------------------------------
 import { lazy, type ComponentType, type LazyExoticComponent, type SVGProps } from 'react';
-import { IconCymatica, IconFractalBloom, IconNodal, IconSketchbook, IconTessera } from '../ui/icons';
+import { IconCymatica, IconFractalBloom, IconNodal, IconSketchbook, IconTessera, IconMorphogen, IconPendula, IconEncore, IconFragment, IconPlaten } from '../ui/icons';
 
 export type ToolStatus = 'ready' | 'soon';
 
@@ -85,6 +85,71 @@ export const TOOLS: ToolDef[] = [
     phase: 5,
     tags: ['Seamless repeats', 'Plotter-ready SVG', 'Textiles'],
     Component: lazy(() => import('../apps/tessera/TesseraApp')),
+  },
+  {
+    // working name, not yet confirmed
+    id: 'morphogen',
+    Icon: IconMorphogen,
+    name: 'Morphogen',
+    tagline: 'Turing patterns grown on the GPU',
+    description:
+      'Reaction-diffusion: two chemicals feed, eat and spread into coral, fingerprints, mazes and cells. Paint with chemicals, blend regimes across the plate, export seamless PNG, contour SVG or video.',
+    status: 'ready',
+    phase: 6,
+    tags: ['WebGL', 'Seamless', 'Plotter-ready SVG'],
+    Component: lazy(() => import('../apps/morphogen/MorphogenApp')),
+  },
+  {
+    // working name, not yet confirmed
+    id: 'pendula',
+    Icon: IconPendula,
+    name: 'Pendula',
+    tagline: 'Harmonograph and wave line art',
+    description:
+      'Swinging pendulums draw with one continuous pen line: Lissajous figures, lateral and rotary harmonographs, and stacked waves. Exports plotter-ready SVG on real paper sizes.',
+    status: 'ready',
+    phase: 6,
+    tags: ['Line art', 'Plotter-ready SVG', 'Paper sizes'],
+    Component: lazy(() => import('../apps/pendula/PendulaApp')),
+  },
+  {
+    // working name, not yet confirmed
+    id: 'encore',
+    Icon: IconEncore,
+    name: 'Encore',
+    tagline: 'Live audio visuals to perform with',
+    description:
+      'Six scenes that react to your microphone or a track: rings, scopes, ridges, swarms, tunnels and mirrors. Map any control to a MIDI knob, switch scenes from pads, go full screen and record with sound.',
+    status: 'ready',
+    phase: 6,
+    tags: ['Audio', 'MIDI learn', 'Live'],
+    Component: lazy(() => import('../apps/encore/EncoreApp')),
+  },
+  {
+    // working name, not yet confirmed
+    id: 'fragment',
+    Icon: IconFragment,
+    name: 'Fragment',
+    tagline: 'Live GPU shaders with sliders',
+    description:
+      'Write a fragment shader and watch it compile as you type. Comments turn uniforms into sliders, the suite palette and the microphone are built in, Shadertoy code runs as-is, and stills export at print size.',
+    status: 'ready',
+    phase: 6,
+    tags: ['GLSL', 'WebGL', 'Print-size stills'],
+    Component: lazy(() => import('../apps/fragment/FragmentApp')),
+  },
+  {
+    // working name, not yet confirmed
+    id: 'platen',
+    Icon: IconPlaten,
+    name: 'Platen',
+    tagline: 'Plotter and print prep',
+    description:
+      'Turn any piece into clean pen paths on real paper: images become hatching, squiggles, contours or a spiral; SVGs are simplified, joined and reordered to cut pen travel. Layered SVG, one file per pen, or G-code.',
+    status: 'ready',
+    phase: 6,
+    tags: ['Pen plotters', 'Paper sizes', 'G-code'],
+    Component: lazy(() => import('../apps/platen/PlatenApp')),
   },
 ];
 
