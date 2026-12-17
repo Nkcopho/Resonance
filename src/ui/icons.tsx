@@ -128,3 +128,6 @@ export const IconPlaten = (p: P) => (
     <path d="M5.5 10.5c1-3 2-3 2.5-1s1.5 2 2.5-1.5M8 2v3.5" />
   </I>
 );
+export const IconRedo = (p: P) => <I {...p}><path d="M10.5 3l3 3-3 3M13.5 6H6a3.5 3.5 0 0 0 0 7h3" /></I>;
+export const IconEraser = (p: P) => <I {...p}><path d="M6 13.5h7.5M9.5 2.8l3.7 3.7a1 1 0 0 1 0 1.4L7.6 13.5H5L2.8 11.3a1 1 0 0 1 0-1.4l5.3-5.3z" /><path d="M5.6 6.4l4 4" /></I>;
+export const IconLine = (p: P) => <I {...p}><path d="M3.5 12.5l9-9" /><circle cx="3.5" cy="12.5" r="1.2" /><circle cx="12.5" cy="3.5" r="1.2" /></I>;

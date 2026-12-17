@@ -53,6 +53,7 @@
 /* ---------- stage column ---------- */
 .ts-center { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .ts-toolbar-gap { flex: 1; }
+.ts-center > .tool-toolbar { overflow: hidden; }
 .ts-stage {
   position: relative;
   flex: 1;
@@ -136,3 +137,4 @@
   .ts-stage { padding: 8px 8px 40px; }
   .ts-export { grid-template-columns: 1fr; }
 }
+
