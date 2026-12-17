@@ -6,7 +6,7 @@
 // Names are working names: change them here and the whole suite follows.
 // ---------------------------------------------------------------------------
 import { lazy, type ComponentType, type LazyExoticComponent, type SVGProps } from 'react';
-import { IconCymatica, IconFractalBloom, IconNodal, IconSketchbook } from '../ui/icons';
+import { IconCymatica, IconFractalBloom, IconNodal, IconSketchbook, IconTessera } from '../ui/icons';
 
 export type ToolStatus = 'ready' | 'soon';
 
@@ -72,6 +72,19 @@ export const TOOLS: ToolDef[] = [
     phase: 3,
     tags: ['3D', 'Camera paths', 'Loops'],
     Component: lazy(() => import('../apps/framed/FractalBloomApp')),
+  },
+  {
+    // working name, not yet confirmed
+    id: 'tessera',
+    Icon: IconTessera,
+    name: 'Tessera',
+    tagline: 'Seamless patterns from symmetry, stars and tiles',
+    description:
+      'All 17 wallpaper groups with a motif you can draw into, Islamic star patterns and Truchet tiles. Every pattern exports as a seamless PNG or SVG repeat for textiles and surfaces.',
+    status: 'ready',
+    phase: 5,
+    tags: ['Seamless repeats', 'Plotter-ready SVG', 'Textiles'],
+    Component: lazy(() => import('../apps/tessera/TesseraApp')),
   },
 ];
 

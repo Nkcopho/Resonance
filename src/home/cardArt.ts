@@ -69,7 +69,34 @@ const bloom: Draw = (ctx, w, h, ink, accent) => {
   for (let k = 0; k < 5; k++) branch(w / 2, h / 2, (k / 5) * Math.PI * 2 - Math.PI / 2, Math.min(w, h) * 0.16, 7);
 };
 
+// Truchet arcs: the pattern maker's cover
+const tessera: Draw = (ctx, w, h, ink, accent) => {
+  const r = rng(11);
+  const c = 22;
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  for (let x = 0; x < w + c; x += c) {
+    for (let y = 0; y < h + c; y += c) {
+      const o = r() < 0.5;
+      ctx.strokeStyle = r() < 0.08 ? accent : ink;
+      ctx.globalAlpha = 0.8;
+      ctx.beginPath();
+      if (o) {
+        ctx.arc(x, y, c / 2, 0, Math.PI / 2);
+        ctx.moveTo(x + c, y + c / 2);
+        ctx.arc(x + c, y + c, c / 2, -Math.PI / 2, Math.PI, true);
+      } else {
+        ctx.arc(x + c, y, c / 2, Math.PI / 2, Math.PI);
+        ctx.moveTo(x + c / 2, y + c);
+        ctx.arc(x, y + c, c / 2, 0, -Math.PI / 2, true);
+      }
+      ctx.stroke();
+    }
+  }
+};
+
 const ART: Record<string, Draw> = {
+  tessera,
   sketchbook,
   cymatica: chladni(3, 5, 70000),
   nodal: chladni(2, 7, 70000),
