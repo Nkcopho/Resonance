@@ -9,7 +9,9 @@
 import { createGL, createTarget, deleteTarget, fitCanvas, hexToRgb, mustCompile, renderToCanvas, type GL, type Target } from '../../shared/gl';
 import { getPalette } from '../../shared/palettes';
 import { fxPalette, makeRamp, rampStops, RAMP_GLSL } from '../../shared/colour';
-import { PRESETS, type Look, type SeedKind, type Settings } from './state';
+import { PRESETS, type Look, type MaskSettings, type SeedKind, type Settings } from './state';
+import { drawMask } from './mask';
+import type { Picture } from '../../shared/image';
 
 const HEAD = `#version 300 es
 precision highp float;
@@ -27,6 +29,8 @@ uniform vec2 uTexel;
 uniform float uF, uK, uDu, uDv, uDt, uVary, uMap;
 uniform vec2 uDir;
 uniform vec4 uBrush; // x, y (uv), radius (sim px), mode (0 off, 1 paint, -1 erase)
+uniform sampler2D uMask;
+uniform float uMaskOn;
 void main() {
   vec2 c = texture(uState, vUv).rg;
   vec2 e = vec2(uTexel.x, 0.0), n = vec2(0.0, uTexel.y);
@@ -52,6 +56,12 @@ void main() {
     if (dot(d, d) < uBrush.z * uBrush.z) {
       if (uBrush.w > 0.0) { u = 0.5; v = 0.25; } else { u = 1.0; v = 0.0; }
     }
+  }
+  // outside the mask the plate rests (all U, no V); a soft edge tapers it
+  if (uMaskOn > 0.5) {
+    float m = texture(uMask, vUv).r;
+    u = mix(1.0, u, m);
+    v *= m;
   }
   o = vec4(clamp(u, 0.0, 1.0), clamp(v, 0.0, 1.0), 0.0, 1.0);
 }`;
@@ -99,6 +109,8 @@ uniform vec3 uBg, uInkP, uAcc;
 uniform float uLevel, uAccent, uSoft, uDepth;
 uniform vec2 uLight;
 uniform int uLook;
+uniform sampler2D uMask;
+uniform float uMaskOn, uOutline;
 float V(vec2 uv) { return texture(uState, uv).g; }
 void main() {
   float v = V(vUv);
@@ -126,6 +138,13 @@ void main() {
     col = mix(uBg, uInk, t);
     float band = exp(-pow((v - uLevel - 0.06) / 0.035, 2.0));
     col = mix(col, uAcc, band * uAccent * 0.85);
+  }
+  if (uMaskOn > 0.5) {
+    float m = texture(uMask, vUv).r;
+    // paper outside, even while paused or while the area is being drawn
+    col = mix(uBg, col, smoothstep(0.0, 0.35, m));
+    float w = max(fwidth(m), 1e-3) * 1.4;
+    col = mix(col, uAcc, (1.0 - smoothstep(0.0, w, abs(m - 0.5))) * uOutline);
   }
   o = vec4(col, 1.0);
 }`;
@@ -157,7 +176,11 @@ export interface MorphogenEngine {
   reseed(): void;
   setPlaying(on: boolean): void;
   stepOnce(): void;
-  setTool(mode: 'paint' | 'erase' | null): void;
+  setTool(mode: Tool | null): void;
+  /** the picture a picture mask is cut from */
+  setMaskPicture(p: Picture | null): void;
+  /** wipe the hand-drawn area */
+  clearDrawnMask(): void;
   canvas(): HTMLCanvasElement;
   /** render the current state at any size (PNG export); the plate wraps, so it tiles */
   renderAt(w: number, h: number): HTMLCanvasElement;
@@ -167,7 +190,11 @@ export interface MorphogenEngine {
   destroy(): void;
 }
 
+export type Tool = 'paint' | 'erase' | 'area' | 'cut';
+
 export class NoWebGLError extends Error {}
+
+const TAU = Math.PI * 2;
 
 export function createEngine(host: HTMLElement, opts: { onTick?: () => void } = {}): MorphogenEngine {
   const canvas = document.createElement('canvas');
@@ -193,7 +220,61 @@ export function createEngine(host: HTMLElement, opts: { onTick?: () => void } = 
   let a: Target | null = null;
   let b: Target | null = null;
   let playing = true;
-  let tool: 'paint' | 'erase' | null = null;
+  let tool: Tool | null = null;
+  const chem = () => tool === 'paint' || tool === 'erase';
+
+  // ---- mask ----
+  const maskCanvas = document.createElement('canvas');
+  const drawn = document.createElement('canvas');
+  drawn.width = 1024; drawn.height = 1024;
+  let picture: Picture | null = null;
+  let maskTex: WebGLTexture | null = null;
+  let maskOn = false;
+  let maskKey = '';
+  let maskDirty = true;
+  const buildMask = () => {
+    if (!a || !s) return;
+    maskDirty = false;
+    maskOn = drawMask(maskCanvas, a.w, a.h, s.mask, picture, drawn);
+    if (!maskOn) return;
+    if (!maskTex) maskTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, maskTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, maskCanvas);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  };
+  const keyOf = (m: MaskSettings) => JSON.stringify(m);
+  const bindMask = (prog: WebGLProgram) => {
+    gl.uniform1f(U(prog, 'uMaskOn'), maskOn ? 1 : 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, maskOn ? maskTex : null);
+    gl.uniform1i(U(prog, 'uMask'), 1);
+    gl.activeTexture(gl.TEXTURE0);
+  };
+  /** paint into the hand-drawn area, in stage uv */
+  let lastArea: { x: number; y: number } | null = null;
+  const paintArea = (p: { x: number; y: number }) => {
+    const c = drawn.getContext('2d')!;
+    const r = s?.brush ?? 18;
+    const cw = canvas.clientWidth || 1, ch = canvas.clientHeight || 1;
+    c.save();
+    c.scale(drawn.width / cw, drawn.height / ch);
+    c.globalCompositeOperation = tool === 'cut' ? 'destination-out' : 'source-over';
+    c.strokeStyle = c.fillStyle = '#fff';
+    c.lineCap = 'round';
+    c.lineWidth = r * 2;
+    const x = p.x * cw, y = (1 - p.y) * ch;
+    c.beginPath();
+    if (lastArea) { c.moveTo(lastArea.x * cw, (1 - lastArea.y) * ch); c.lineTo(x, y); c.stroke(); }
+    else { c.arc(x, y, r, 0, TAU); c.fill(); }
+    c.restore();
+    lastArea = p;
+    maskDirty = true;
+  };
   let brush: { x: number; y: number } | null = null;
   let steps = 0;
   let raf = 0;
@@ -262,8 +343,10 @@ export function createEngine(host: HTMLElement, opts: { onTick?: () => void } = 
     gl.uniform1f(U(P.update, 'uMap'), preset?.id === 'map' ? 1 : 0);
     const ang = (s.varyAngle * Math.PI) / 180;
     gl.uniform2f(U(P.update, 'uDir'), Math.cos(ang), Math.sin(ang));
-    const br = brush && tool ? [brush.x, brush.y, (s.brush * (s.res ?? 0.5)) / 1, tool === 'paint' ? 1 : -1] : [0, 0, 0, 0];
+    // painting a new area also seeds it, so the pattern grows into it
+    const br = brush && tool && tool !== 'cut' ? [brush.x, brush.y, (s.brush * (s.res ?? 0.5)) / (tool === 'area' ? 2 : 1), tool === 'erase' ? -1 : 1] : [0, 0, 0, 0];
     gl.uniform4f(U(P.update, 'uBrush'), br[0], br[1], br[2], br[3]);
+    bindMask(P.update);
     gl.uniform1i(U(P.update, 'uState'), 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.viewport(0, 0, a.w, a.h);
@@ -299,6 +382,8 @@ export function createEngine(host: HTMLElement, opts: { onTick?: () => void } = 
     gl.uniform1f(U(P.render, 'uDepth'), s.depth);
     const la = (s.light * Math.PI) / 180;
     gl.uniform2f(U(P.render, 'uLight'), Math.cos(la), Math.sin(la));
+    gl.uniform1f(U(P.render, 'uOutline'), s.mask.outline);
+    bindMask(P.render);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.viewport(0, 0, w, h);
     ctx.quad();
@@ -307,10 +392,11 @@ export function createEngine(host: HTMLElement, opts: { onTick?: () => void } = 
   const frame = () => {
     raf = requestAnimationFrame(frame);
     if (!s) return;
-    resize();
+    if (resize()) maskDirty = true;
+    if (maskDirty) buildMask();
     if (playing) step(s.speed, 1);
     else if (pendingStep) step(1, 1);
-    else if (brush && tool) step(1, 0);
+    else if (brush && tool && tool !== 'cut') step(1, 0);
     pendingStep = false;
     draw(null, canvas.width, canvas.height);
     frames++;
@@ -327,9 +413,15 @@ export function createEngine(host: HTMLElement, opts: { onTick?: () => void } = 
     if (!tool || e.button > 0) return;
     canvas.setPointerCapture(e.pointerId);
     brush = toUv(e);
+    lastArea = null;
+    if (!chem()) paintArea(brush);
   };
-  const move = (e: PointerEvent) => { if (brush) brush = toUv(e); };
-  const up = () => { brush = null; };
+  const move = (e: PointerEvent) => {
+    if (!brush) return;
+    brush = toUv(e);
+    if (!chem()) paintArea(brush);
+  };
+  const up = () => { brush = null; lastArea = null; };
   canvas.addEventListener('pointerdown', down);
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', up);
@@ -344,13 +436,23 @@ export function createEngine(host: HTMLElement, opts: { onTick?: () => void } = 
       const prev = s;
       s = next;
       if (!a) { resize(true); return; }
-      if (prev && prev.res !== next.res) resize(true);
+      if (prev && prev.res !== next.res) { resize(true); maskDirty = true; }
+      const k = keyOf(next.mask);
+      if (k !== maskKey) {
+        maskKey = k;
+        maskDirty = true;
+        // a new kind of area starts fresh, so seeds land inside it
+        const pm = prev?.mask;
+        if (pm && (pm.shape !== next.mask.shape || pm.invert !== next.mask.invert || pm.text !== next.mask.text)) seed();
+      }
       if (prev && (prev.seed !== next.seed || prev.seedKind !== next.seedKind || prev.density !== next.density || prev.seedScale !== next.seedScale || (prev.preset !== next.preset && next.preset !== 'custom'))) seed();
     },
     reseed: seed,
     setPlaying(on) { playing = on; },
     stepOnce() { pendingStep = true; },
     setTool(m) { tool = m; canvas.style.cursor = m ? 'crosshair' : ''; },
+    setMaskPicture(p) { if (p !== picture) { picture = p; maskDirty = true; if (p) seed(); } },
+    clearDrawnMask() { drawn.getContext('2d')!.clearRect(0, 0, drawn.width, drawn.height); maskDirty = true; },
     canvas: () => canvas,
     renderAt(w, h) {
       return renderToCanvas(gl, w, h, (fb, W, H) => draw(fb, W, H));
@@ -389,6 +491,7 @@ export function createEngine(host: HTMLElement, opts: { onTick?: () => void } = 
       cancelAnimationFrame(raf);
       canvas.removeEventListener('webglcontextlost', lost);
       deleteTarget(gl, a); deleteTarget(gl, b);
+      if (maskTex) gl.deleteTexture(maskTex);
       Object.values(P).forEach((p) => gl.deleteProgram(p));
       gl.getExtension('WEBGL_lose_context')?.loseContext();
       canvas.remove();
