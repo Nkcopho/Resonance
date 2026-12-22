@@ -10,10 +10,23 @@ import { IconCymatica, IconFractalBloom, IconNodal, IconSketchbook, IconTessera,
 
 export type ToolStatus = 'ready' | 'soon';
 
+/** what a tool is for: the rail and the home screen are grouped by this */
+export type ToolGroup = 'grow' | 'pattern' | 'sound' | 'type' | 'workshop';
+export const GROUPS: { id: ToolGroup; name: string; blurb: string }[] = [
+  { id: 'grow', name: 'Grow', blurb: 'Systems that grow, branch and flow' },
+  { id: 'pattern', name: 'Pattern', blurb: 'Repeats, cells and line drawings' },
+  { id: 'sound', name: 'Sound', blurb: 'Vibration and music made visible' },
+  { id: 'type', name: 'Type and image', blurb: 'Words and pictures, transformed' },
+  { id: 'workshop', name: 'Workshop', blurb: 'Colour, code and getting it onto paper' },
+];
+
 export interface ToolDef {
   id: string;
   name: string;
   tagline: string;
+  /** two or three words under the name in the rail */
+  short: string;
+  group: ToolGroup;
   description: string;
   status: ToolStatus;
   /** which build phase brings it into the suite */
@@ -27,6 +40,8 @@ export interface ToolDef {
 export const TOOLS: ToolDef[] = [
   {
     id: 'sketchbook',
+    group: 'grow',
+    short: '24 generative systems',
     Icon: IconSketchbook,
     name: 'Sketchbook',
     tagline: '24 generative systems, one canvas',
@@ -39,6 +54,8 @@ export const TOOLS: ToolDef[] = [
   },
   {
     id: 'cymatica',
+    group: 'sound',
+    short: 'Sound into particles',
     Icon: IconCymatica,
     name: 'Cymatica',
     tagline: 'Sound made visible as particle art',
@@ -51,6 +68,8 @@ export const TOOLS: ToolDef[] = [
   },
   {
     id: 'nodal',
+    group: 'sound',
+    short: 'Vibrating plate physics',
     Icon: IconNodal,
     name: 'Nodal',
     tagline: 'An accurate vibrating-plate lab',
@@ -63,6 +82,8 @@ export const TOOLS: ToolDef[] = [
   },
   {
     id: 'fractal-bloom',
+    group: 'grow',
+    short: 'Recursive 3D forms',
     Icon: IconFractalBloom,
     name: 'Fractal Bloom',
     tagline: 'Recursive 3D forms that grow with sound',
@@ -76,6 +97,8 @@ export const TOOLS: ToolDef[] = [
   {
     // working name, not yet confirmed
     id: 'tessera',
+    group: 'pattern',
+    short: 'Seamless repeats',
     Icon: IconTessera,
     name: 'Tessera',
     tagline: 'Seamless patterns from symmetry, stars and tiles',
@@ -89,6 +112,8 @@ export const TOOLS: ToolDef[] = [
   {
     // working name, not yet confirmed
     id: 'morphogen',
+    group: 'grow',
+    short: 'Reaction-diffusion',
     Icon: IconMorphogen,
     name: 'Morphogen',
     tagline: 'Turing patterns grown on the GPU',
@@ -102,6 +127,8 @@ export const TOOLS: ToolDef[] = [
   {
     // working name, not yet confirmed
     id: 'pendula',
+    group: 'pattern',
+    short: 'Harmonograph lines',
     Icon: IconPendula,
     name: 'Pendula',
     tagline: 'Harmonograph and wave line art',
@@ -115,6 +142,8 @@ export const TOOLS: ToolDef[] = [
   {
     // working name, not yet confirmed
     id: 'encore',
+    group: 'sound',
+    short: 'Live audio visuals',
     Icon: IconEncore,
     name: 'Encore',
     tagline: 'Live audio visuals to perform with',
@@ -128,6 +157,8 @@ export const TOOLS: ToolDef[] = [
   {
     // working name, not yet confirmed
     id: 'fragment',
+    group: 'workshop',
+    short: 'Shader playground',
     Icon: IconFragment,
     name: 'Fragment',
     tagline: 'Live GPU shaders with sliders',
@@ -141,6 +172,8 @@ export const TOOLS: ToolDef[] = [
   {
     // working name, not yet confirmed
     id: 'platen',
+    group: 'workshop',
+    short: 'Plotter and print prep',
     Icon: IconPlaten,
     name: 'Platen',
     tagline: 'Plotter and print prep',
@@ -154,6 +187,8 @@ export const TOOLS: ToolDef[] = [
   {
     // working name, not yet confirmed
     id: 'arbor',
+    group: 'grow',
+    short: 'Trees and plants',
     Icon: IconArbor,
     name: 'Arbor',
     tagline: 'Plants, trees and space-filling curves',
@@ -167,6 +202,8 @@ export const TOOLS: ToolDef[] = [
   {
     // working name, not yet confirmed
     id: 'facet',
+    group: 'pattern',
+    short: 'Cells and mosaics',
     Icon: IconFacet,
     name: 'Facet',
     tagline: 'Voronoi cells, Delaunay meshes and stipples',
@@ -180,6 +217,8 @@ export const TOOLS: ToolDef[] = [
   {
     // working name, not yet confirmed
     id: 'glyph',
+    group: 'type',
+    short: 'Generative type',
     Icon: IconGlyph,
     name: 'Glyph',
     tagline: 'Generative typography',
@@ -193,6 +232,8 @@ export const TOOLS: ToolDef[] = [
   {
     // working name, not yet confirmed
     id: 'static',
+    group: 'type',
+    short: 'Glitch and effects',
     Icon: IconStatic,
     name: 'Static',
     tagline: 'Glitch and image effects',
@@ -206,6 +247,8 @@ export const TOOLS: ToolDef[] = [
   {
     // working name, not yet confirmed
     id: 'chroma',
+    group: 'workshop',
+    short: 'Palette lab',
     Icon: IconChroma,
     name: 'Chroma',
     tagline: 'Palettes for the whole suite',
@@ -219,3 +262,5 @@ export const TOOLS: ToolDef[] = [
 ];
 
 export const getTool = (id: string) => TOOLS.find((t) => t.id === id);
+/** the tools in each group, groups in order, tools in registry order */
+export const toolsByGroup = () => GROUPS.map((g) => ({ ...g, tools: TOOLS.filter((t) => t.group === g.id) }));

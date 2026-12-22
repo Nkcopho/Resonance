@@ -3,7 +3,7 @@
 // ones show which phase brings them in.
 // ---------------------------------------------------------------------------
 import { useEffect, useRef } from 'react';
-import { TOOLS, getTool, type ToolDef } from '../suite/tools';
+import { getTool, toolsByGroup, type ToolDef } from '../suite/tools';
 import { navigate } from '../shared/router';
 import { useTheme } from '../shared/theme';
 import { Button, Tag, Kbd } from '../ui/components';
@@ -152,9 +152,17 @@ export default function Home() {
             Press <Kbd>{modLabel}</Kbd> <Kbd>K</Kbd> anywhere for every action.
           </p>
         </section>
-        <section className="tool-grid" aria-label="Tools">
-          {TOOLS.map((t) => <ToolCard key={t.id} tool={t} dark={mode === 'dark'} />)}
-        </section>
+        {toolsByGroup().map((g) => (
+          <section key={g.id} className="tool-group" aria-label={g.name}>
+            <div className="tool-group-head">
+              <h2>{g.name}</h2>
+              <span className="t-tertiary">{g.blurb}</span>
+            </div>
+            <div className="tool-grid">
+              {g.tools.map((t) => <ToolCard key={t.id} tool={t} dark={mode === 'dark'} />)}
+            </div>
+          </section>
+        ))}
         <Gallery dark={mode === 'dark'} />
       </main>
     </div>
