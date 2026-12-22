@@ -24,7 +24,7 @@ import type { Command } from '../../ui/CommandPalette';
 import { Button, Modal, Panel, Segmented, Select, Slider, Switch } from '../../ui/components';
 import {
   IconDice, IconDownload, IconGrid, IconImage, IconPalette, IconPanelLeft, IconPanelRight, IconPencil,
-  IconReset, IconShare, IconSliders, IconStar, IconUndo, IconRedo, IconVector, IconClose, IconEraser, IconLine,
+  IconReset, IconShare, IconSliders, IconStar, IconUndo, IconRedo, IconVector, IconClose, IconEraser, IconLine, IconBlank,
 } from '../../ui/icons';
 import { PALETTES, getPalette } from '../../shared/palettes';
 import { useRoute, absoluteUrl, replaceQuery } from '../../shared/router';
@@ -88,9 +88,11 @@ export default function TesseraApp() {
   const [brush, setBrush] = useState(() => load('tessera:brush', { pen: 4, eraser: 24 }));
   const brushSize = tool === 'eraser' ? brush.eraser : brush.pen;
   const setBrushSize = (v: number) => setBrush((b) => (tool === 'eraser' ? { ...b, eraser: v } : { ...b, pen: v }));
-  // drawing history: each entry is a whole stroke list, so undo covers pen, line, eraser and clear
-  const past = useRef<Stroke[][]>([]);
-  const future = useRef<Stroke[][]>([]);
+  // drawing history: each entry is a whole stroke list, so undo covers pen, line, eraser and clear.
+  // Starting blank stores the whole previous settings instead, so undo brings the old pattern back.
+  type Step = Stroke[] | { settings: Settings };
+  const past = useRef<Step[]>([]);
+  const future = useRef<Step[]>([]);
   const [, bumpHistory] = useState(0);
   const [leftOpen, setLeftOpen] = useState(() => load('tessera:left', window.innerWidth > 900));
   const [rightOpen, setRightOpen] = useState(() => load('tessera:right', window.innerWidth > 720));
@@ -150,19 +152,44 @@ export default function TesseraApp() {
 
   // ---- actions ----------------------------------------------------------------
   const newSeed = () => update((s) => ({ ...s, seed: Math.floor(Math.random() * 1e9) }));
+  const applyStep = (step: Step) => {
+    if (Array.isArray(step)) setWp({ strokes: step });
+    else setSettings({ ...step.settings, zoom: settingsRef.current.zoom });
+  };
+  // the opposite of a step, taken from the current state
+  const mirrorOf = (step: Step): Step => (Array.isArray(step) ? settingsRef.current.wp.strokes : { settings: settingsRef.current });
   const undo = () => {
     const prev = past.current.pop();
     if (!prev) return;
-    future.current.push(settingsRef.current.wp.strokes);
+    future.current.push(mirrorOf(prev));
     bumpHistory((n) => n + 1);
-    setWp({ strokes: prev });
+    applyStep(prev);
   };
   const redo = () => {
     const next = future.current.pop();
     if (!next) return;
-    past.current.push(settingsRef.current.wp.strokes);
+    past.current.push(mirrorOf(next));
     bumpHistory((n) => n + 1);
-    setWp({ strokes: next });
+    applyStep(next);
+  };
+  // start from scratch: an empty symmetry tile (no generated motif, no strokes) with the pen ready
+  const startBlank = () => {
+    const s = settingsRef.current;
+    const already = s.family === 'wallpaper' && s.wp.motif === 'none' && !s.wp.strokes.length;
+    if (!already) {
+      past.current = [...past.current.slice(-99), { settings: s }];
+      future.current = [];
+      bumpHistory((n) => n + 1);
+      setSettings({ ...s, family: 'wallpaper', wp: { ...s.wp, motif: 'none', strokes: [] } });
+    }
+    setTool('pen');
+    setDrawOn(true);
+    setGuides(true);
+    setRightOpen(true);
+    const g = getGroup(s.wp.group);
+    toast(already
+      ? `Draw anywhere. ${g.name} repeats every stroke.`
+      : `Blank tile in ${g.name}. Draw and it repeats every stroke. ${modLabel} Z brings the old pattern back.`, 'info', 5000);
   };
   const clearStrokes = () => {
     if (!settingsRef.current.wp.strokes.length) return;
@@ -224,12 +251,13 @@ export default function TesseraApp() {
   };
   const quickPng = () => void exportNow('png', 1, 2048, false);
 
-  const live = useRef({ shareLink, saveToGallery, quickPng, newSeed, undo, redo, cycle });
-  live.current = { shareLink, saveToGallery, quickPng, newSeed, undo, redo, cycle };
+  const live = useRef({ shareLink, saveToGallery, quickPng, newSeed, undo, redo, cycle, startBlank });
+  live.current = { shareLink, saveToGallery, quickPng, newSeed, undo, redo, cycle, startBlank };
 
   // ---- shortcuts ------------------------------------------------------------------
   useHotkeys({
     r: newSeed,
+    n: startBlank,
     d: () => canDraw && setDrawOn((o) => !o),
     p: () => canDraw && pickTool('pen'),
     l: () => canDraw && pickTool('line'),
@@ -252,6 +280,7 @@ export default function TesseraApp() {
 
   const commands = useMemo<Command[]>(() => [
     { id: 'ts:seed', group: 'Tessera', label: 'New seed', keywords: 'random dice motif', kbd: 'R', run: () => live.current.newSeed() },
+    { id: 'ts:blank', group: 'Tessera', label: 'New blank pattern', keywords: 'scratch empty start fresh clean draw new', kbd: 'N', run: () => live.current.startBlank() },
     { id: 'ts:draw', group: 'Tessera', label: 'Toggle symmetry drawing', keywords: 'pen draw sketch', kbd: 'D', run: () => setDrawOn((o) => !o) },
     { id: 'ts:pen', group: 'Tessera', label: 'Pen', keywords: 'draw brush freehand', kbd: 'P', run: () => { setTool('pen'); setDrawOn(true); } },
     { id: 'ts:line', group: 'Tessera', label: 'Straight line', keywords: 'draw ruler', kbd: 'L', run: () => { setTool('line'); setDrawOn(true); } },
@@ -345,6 +374,8 @@ export default function TesseraApp() {
         {/* ---------- stage ---------- */}
         <div className="ts-center">
           <div className="tool-toolbar" role="toolbar" aria-label="Pattern">
+            <Button icon={<IconBlank />} tip="Start a blank pattern and draw it yourself (N)" onClick={startBlank} className="hide-sm">Blank</Button>
+            <Button iconOnly icon={<IconBlank />} tip="Start a blank pattern (N)" onClick={startBlank} className="show-sm" />
             <Button variant="primary" icon={<IconDice />} tip="New seed (R)" onClick={newSeed} disabled={settings.family === 'islamic'}>
               New seed
             </Button>
