@@ -48,3 +48,7 @@
   `fxPalette`, `makeRamp`, `rampStops` + `RAMP_GLSL` for shaders) and the
   `ColourFxControls` widget in `src/suite/ColourFx.tsx`. Put it under a
   tool's palette swatches and store it as `fx` in the tool's settings.
+- Essentials first: put a panel's less-used controls in `<More>` from
+  `src/ui/vary.tsx`. Every `Slider` under a `VaryProvider` (ToolShell adds
+  one) gets a lock and joins the inspector's Vary button; mark tool sizes,
+  view and plotter settings `noVary`.
