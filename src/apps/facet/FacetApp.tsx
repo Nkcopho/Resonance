@@ -13,6 +13,7 @@ import { ExportDialog, PaletteSwatches } from '../../suite/ToolWidgets';
 import { ColourFxControls } from '../../suite/ColourFx';
 import { useToolCommands } from '../../suite/commands';
 import type { Command } from '../../ui/CommandPalette';
+import { More } from '../../ui/vary';
 import { Button, Panel, Segmented, Select, Slider, Switch } from '../../ui/components';
 import { IconClose, IconDice, IconImage, IconPalette, IconReset, IconSliders, IconUpload, IconVector, IconLayers } from '../../ui/icons';
 import { PALETTES, getPalette } from '../../shared/palettes';
@@ -251,10 +252,12 @@ export default function FacetApp() {
                   <Slider label="Size from darkness" value={s.dotVar} min={0} max={1} step={0.01} onChange={(v) => style({ dotVar: v })} format={(v) => `${Math.round(v * 100)}%`} hint="With a photo: dark areas get bigger marks. 0 keeps every mark the same." />
                 </>
               ) : null}
-              {s.look === 'mosaic' || s.look === 'glass' || s.look === 'cells' ? <Slider label="Rounding" value={s.round} min={0} max={1} step={0.01} onChange={(v) => style({ round: v })} format={(v) => `${Math.round(v * 100)}%`} hint="Softens the corners: tiles become pebbles." /> : null}
-              {s.look === 'mosaic' || s.look === 'glass' || s.look === 'lowpoly' ? <Slider label="Shading" value={s.shade} min={0} max={1} step={0.01} onChange={(v) => style({ shade: v })} format={(v) => `${Math.round(v * 100)}%`} hint="Each cell a little lighter or darker." /> : null}
-              {s.look === 'mosaic' || s.look === 'glass' || s.look === 'cells' ? <Switch label="Seed points" checked={s.points} onChange={(v) => style({ points: v })} hint="Dots in the accent colour where each cell grew from." /> : null}
-              <Slider label="Drift" value={s.drift} min={0} max={1} step={0.01} onChange={(v) => style({ drift: v })} hint="Points wander and the cells follow. Screen only." />
+              <More>
+                {s.look === 'mosaic' || s.look === 'glass' || s.look === 'cells' ? <Slider label="Rounding" value={s.round} min={0} max={1} step={0.01} onChange={(v) => style({ round: v })} format={(v) => `${Math.round(v * 100)}%`} hint="Softens the corners: tiles become pebbles." /> : null}
+                {s.look === 'mosaic' || s.look === 'glass' || s.look === 'lowpoly' ? <Slider label="Shading" value={s.shade} min={0} max={1} step={0.01} onChange={(v) => style({ shade: v })} format={(v) => `${Math.round(v * 100)}%`} hint="Each cell a little lighter or darker." /> : null}
+                {s.look === 'mosaic' || s.look === 'glass' || s.look === 'cells' ? <Switch label="Seed points" checked={s.points} onChange={(v) => style({ points: v })} hint="Dots in the accent colour where each cell grew from." /> : null}
+                <Slider label="Drift" value={s.drift} min={0} max={1} step={0.01} onChange={(v) => style({ drift: v })} hint="Points wander and the cells follow. Screen only." />
+              </More>
             </Panel>
           </>
         ),
@@ -277,7 +280,7 @@ export default function FacetApp() {
         options={(k) => k === 'plot' ? (
           <>
             <Select label="Paper" value={paper} onChange={setPaper} options={PAPERS.map((p) => ({ value: p.id, label: `${p.name} (${Math.round(p.w)}×${Math.round(p.h)} mm)` }))} />
-            <Slider label="Margin" value={margin} min={0} max={50} step={1} onChange={setMargin} format={(v) => `${v} mm`} />
+            <Slider noVary label="Margin" value={margin} min={0} max={50} step={1} onChange={setMargin} format={(v) => `${v} mm`} />
             <p className="field-hint t-mono">{Math.round(land ? pp.h : pp.w)}×{Math.round(land ? pp.w : pp.h)} mm · {land ? 'landscape' : 'portrait'} to match the frame</p>
           </>
         ) : k === 'png' ? (

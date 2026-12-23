@@ -249,6 +249,33 @@ textarea {
 .input-affix > svg { position: absolute; left: 10px; color: var(--c-text-tertiary); pointer-events: none; }
 .input-affix > .input { padding-left: 32px; }
 
+/* ---------- lock (Vary) ---------- */
+.lock {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 18px; padding: 0; border: 0; border-radius: 4px;
+  background: transparent; color: var(--c-text-quaternary); cursor: pointer;
+  opacity: 0; transition: opacity var(--motion), color var(--motion);
+}
+.field:hover .lock, .lock:focus-visible { opacity: 1; }
+.lock:hover { color: var(--c-text-secondary); background: var(--c-fill-tertiary); }
+.lock.on { opacity: 1; color: var(--c-primary); }
+@media (hover: none) { .lock { opacity: 0.6; } }
+
+/* Vary buttons in an inspector head */
+.vary-btns { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+
+/* ---------- More (less-used controls in a panel) ---------- */
+.more { margin: 2px 0 4px; }
+.more-toggle {
+  display: flex; align-items: center; gap: 6px; width: 100%;
+  padding: 6px 0; border: 0; background: transparent; cursor: pointer;
+  color: var(--c-primary); font: inherit; font-size: var(--fs-sm); text-align: left;
+}
+.more-toggle:hover { color: var(--c-primary-hover); }
+.more-toggle .chev { transition: transform var(--motion); }
+.more.open > .more-toggle .chev { transform: rotate(90deg); }
+.more-body { padding-top: 4px; }
+
 /* ---------- Collapse panel ---------- */
 .panel { border-bottom: 1px solid var(--c-border-secondary); }
 .panel > summary {

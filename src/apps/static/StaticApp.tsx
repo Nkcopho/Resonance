@@ -14,6 +14,7 @@ import { ExportDialog, PaletteSwatches } from '../../suite/ToolWidgets';
 import { ColourFxControls } from '../../suite/ColourFx';
 import { useToolCommands } from '../../suite/commands';
 import type { Command } from '../../ui/CommandPalette';
+import { More } from '../../ui/vary';
 import { Button, Panel, Segmented, Select, Slider, Switch } from '../../ui/components';
 import { IconChevron, IconClose, IconDice, IconImage, IconLayers, IconPalette, IconPause, IconPlay, IconTrash, IconUpload } from '../../ui/icons';
 import { PALETTES, getPalette } from '../../shared/palettes';
@@ -61,14 +62,16 @@ function EffectPanel({ e, index, count, onChange, onMove, onRemove }: {
             </div>
           );
         })}
-        <div className="st-fx-blend">
-          <Slider label="Mix" value={e.mix} min={0} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => onChange({ ...e, mix: v })} />
-          <div className="field">
-            <div className="field-head"><span className="field-label">Only on</span></div>
-            <Segmented<Mask> size="sm" value={e.mask} onChange={(mask) => onChange({ ...e, mask })} label="Only on" options={[{ value: 'all', label: 'Everything' }, { value: 'light', label: 'Lights' }, { value: 'dark', label: 'Darks' }]} />
+        <More label="Blend and mask">
+          <div className="st-fx-blend">
+            <Slider label="Mix" value={e.mix} min={0} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => onChange({ ...e, mix: v })} />
+            <div className="field">
+              <div className="field-head"><span className="field-label">Only on</span></div>
+              <Segmented<Mask> size="sm" value={e.mask} onChange={(mask) => onChange({ ...e, mask })} label="Only on" options={[{ value: 'all', label: 'Everything' }, { value: 'light', label: 'Lights' }, { value: 'dark', label: 'Darks' }]} />
+            </div>
+            {e.mask !== 'all' ? <Slider label="Split at" value={e.maskAt} min={0} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} hint="Where lights end and darks begin, in what reaches this effect." onChange={(v) => onChange({ ...e, maskAt: v })} /> : null}
           </div>
-          {e.mask !== 'all' ? <Slider label="Split at" value={e.maskAt} min={0} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} hint="Where lights end and darks begin, in what reaches this effect." onChange={(v) => onChange({ ...e, maskAt: v })} /> : null}
-        </div>
+        </More>
       </div>
     </Panel>
   );

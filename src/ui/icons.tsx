@@ -159,4 +159,7 @@ export const IconChroma = (p: P) => (
 export const IconRedo = (p: P) => <I {...p}><path d="M10.5 3l3 3-3 3M13.5 6H6a3.5 3.5 0 0 0 0 7h3" /></I>;
 export const IconEraser = (p: P) => <I {...p}><path d="M6 13.5h7.5M9.5 2.8l3.7 3.7a1 1 0 0 1 0 1.4L7.6 13.5H5L2.8 11.3a1 1 0 0 1 0-1.4l5.3-5.3z" /><path d="M5.6 6.4l4 4" /></I>;
 export const IconBlank = (p: P) => <I {...p}><path d="M9.5 2.5H4.5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V5.5z" /><path d="M9.5 2.5v3h3M8 7.5v4M6 9.5h4" /></I>;
+export const IconLock = (p: P) => <I {...p}><rect x="3.5" y="7" width="9" height="6.5" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></I>;
+export const IconUnlock = (p: P) => <I {...p}><rect x="3.5" y="7" width="9" height="6.5" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 0 1 4.9-.7" /></I>;
+export const IconVary = (p: P) => <I {...p}><path d="M2.5 4.5h2.2c1.4 0 2.2.7 3 2l1.6 3c.7 1.3 1.6 2 3 2h1.2M2.5 11.5h2.2c.9 0 1.6-.3 2.2-.9M9.1 5.4c.6-.6 1.3-.9 2.2-.9h1.2M11.5 2.8l1.7 1.7-1.7 1.7M11.5 9.8l1.7 1.7-1.7 1.7" /></I>;
 export const IconLine = (p: P) => <I {...p}><path d="M3.5 12.5l9-9" /><circle cx="3.5" cy="12.5" r="1.2" /><circle cx="12.5" cy="3.5" r="1.2" /></I>;

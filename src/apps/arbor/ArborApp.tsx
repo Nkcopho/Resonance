@@ -13,6 +13,7 @@ import { ExportDialog, PaletteSwatches } from '../../suite/ToolWidgets';
 import { ColourFxControls } from '../../suite/ColourFx';
 import { useToolCommands } from '../../suite/commands';
 import type { Command } from '../../ui/CommandPalette';
+import { More } from '../../ui/vary';
 import { Button, Panel, Segmented, Select, Slider, Switch } from '../../ui/components';
 import { IconDice, IconImage, IconPalette, IconPlay, IconSliders, IconVector, IconCode, IconLayers } from '../../ui/icons';
 import { PALETTES, getPalette } from '../../shared/palettes';
@@ -185,10 +186,12 @@ export default function ArborApp() {
       <Panel title="Turtle" icon={<IconSliders />}>
         <Slider label="Heading" value={s.l.heading} min={-180} max={180} step={1} onChange={(v) => setL({ heading: v })} format={(v) => `${Math.round(v)}°`} hint="−90 grows straight up." />
         <Slider label="Branch length" value={s.l.decay} min={0.4} max={1.2} step={0.01} onChange={(v) => setL({ decay: v })} hint="Each branch level is this much shorter than the last." />
-        <Slider label="Jitter" value={s.l.jitter} min={0} max={45} step={0.5} onChange={(v) => setL({ jitter: v })} format={(v) => `${v.toFixed(1)}°`} hint="Random wobble on every turn, from the seed." />
-        <Slider label="Tropism" value={s.l.tropism} min={-1} max={1} step={0.01} onChange={(v) => setL({ tropism: v })} hint="Branches bend toward the light (+) or droop (−)." />
-        <Slider label="Lean" value={s.l.asym} min={-0.9} max={0.9} step={0.01} onChange={(v) => setL({ asym: v })} hint="Turns one way wider than the other, so the plant leans." />
-        <Slider label="Step jitter" value={s.l.lenJitter} min={0} max={1} step={0.01} onChange={(v) => setL({ lenJitter: v })} format={(v) => `${Math.round(v * 100)}%`} hint="Every step a little longer or shorter, from the seed." />
+        <More>
+          <Slider label="Jitter" value={s.l.jitter} min={0} max={45} step={0.5} onChange={(v) => setL({ jitter: v })} format={(v) => `${v.toFixed(1)}°`} hint="Random wobble on every turn, from the seed." />
+          <Slider label="Tropism" value={s.l.tropism} min={-1} max={1} step={0.01} onChange={(v) => setL({ tropism: v })} hint="Branches bend toward the light (+) or droop (−)." />
+          <Slider label="Lean" value={s.l.asym} min={-0.9} max={0.9} step={0.01} onChange={(v) => setL({ asym: v })} hint="Turns one way wider than the other, so the plant leans." />
+          <Slider label="Step jitter" value={s.l.lenJitter} min={0} max={1} step={0.01} onChange={(v) => setL({ lenJitter: v })} format={(v) => `${Math.round(v * 100)}%`} hint="Every step a little longer or shorter, from the seed." />
+        </More>
       </Panel>
       <Panel title="Symmetry" icon={<IconLayers />}>
         <Slider label="Copies" value={s.copies} min={1} max={12} step={1} onChange={(v) => update({ copies: v })} hint="Turned round the start point: ferns become mandalas, curves become stars." />
@@ -200,13 +203,15 @@ export default function ArborApp() {
       <Select<Crown> label="Shape" value={s.g.crown} onChange={(crown) => setG({ crown })} options={CROWNS} />
       <Slider label="Leaves" value={s.g.leaves} min={50} max={4000} step={10} onChange={(v) => setG({ leaves: v })} hint="Points the branches grow toward. More leaves, finer twigs." />
       <Slider label="Reach" value={s.g.reach} min={20} max={400} step={1} onChange={(v) => setG({ reach: v })} hint="How far a leaf can pull a branch." />
-      <Slider label="Reached at" value={s.g.kill} min={2} max={60} step={0.5} onChange={(v) => setG({ kill: v })} hint="A leaf is used up when a branch comes this close." />
-      <Slider label="Step" value={s.g.step} min={2} max={30} step={0.5} onChange={(v) => setG({ step: v })} />
-      <Slider label="Trunks" value={s.g.trunks} min={1} max={6} step={1} onChange={(v) => setG({ trunks: v })} />
-      <Slider label="Crown size" value={s.g.size} min={0.3} max={1.2} step={0.01} onChange={(v) => setG({ size: v })} format={(v) => `${Math.round(v * 100)}%`} />
-      <Slider label="Light seeking" value={s.g.bias} min={-1} max={1} step={0.01} onChange={(v) => setG({ bias: v })} hint="Branches lean up toward the light (+) or sag (−). Roots lean down." />
-      <Slider label="Wobble" value={s.g.wobble} min={0} max={1.5} step={0.01} onChange={(v) => setG({ wobble: v })} hint="Random bend on every new branch. 0 grows ruler-straight." />
-      <Slider label="Vision" value={s.g.cone} min={15} max={180} step={1} onChange={(v) => setG({ cone: v })} format={(v) => `${Math.round(v)}°`} hint="How far to the side a tip can see leaves. Narrow makes long straight limbs, wide makes bushy forks." />
+      <More>
+        <Slider label="Reached at" value={s.g.kill} min={2} max={60} step={0.5} onChange={(v) => setG({ kill: v })} hint="A leaf is used up when a branch comes this close." />
+        <Slider label="Step" value={s.g.step} min={2} max={30} step={0.5} onChange={(v) => setG({ step: v })} />
+        <Slider label="Trunks" value={s.g.trunks} min={1} max={6} step={1} onChange={(v) => setG({ trunks: v })} />
+        <Slider label="Crown size" value={s.g.size} min={0.3} max={1.2} step={0.01} onChange={(v) => setG({ size: v })} format={(v) => `${Math.round(v * 100)}%`} />
+        <Slider label="Light seeking" value={s.g.bias} min={-1} max={1} step={0.01} onChange={(v) => setG({ bias: v })} hint="Branches lean up toward the light (+) or sag (−). Roots lean down." />
+        <Slider label="Wobble" value={s.g.wobble} min={0} max={1.5} step={0.01} onChange={(v) => setG({ wobble: v })} hint="Random bend on every new branch. 0 grows ruler-straight." />
+        <Slider label="Vision" value={s.g.cone} min={15} max={180} step={1} onChange={(v) => setG({ cone: v })} format={(v) => `${Math.round(v)}°`} hint="How far to the side a tip can see leaves. Narrow makes long straight limbs, wide makes bushy forks." />
+      </More>
     </Panel>
   );
 
@@ -250,8 +255,6 @@ export default function ArborApp() {
               <PaletteSwatches value={s.pal} onChange={(pal) => style({ pal })} />
               <ColourFxControls value={s.fx} pal={s.pal} onChange={(fx) => style({ fx })} hint={s.fx.mode === 'palette' ? undefined : 'Colour runs from trunk to twigs. Screen and PNG only: the plotter SVG is one pen.'} />
               <Slider label="Weight" value={s.weight} min={0.2} max={8} step={0.05} onChange={(v) => style({ weight: v })} />
-              <Slider label="Taper" value={s.taper} min={0} max={1} step={0.01} onChange={(v) => style({ taper: v })} hint="Thick trunk, thin twigs. Screen and PNG only." />
-              {s.fx.mode === 'palette' ? <Slider label="Ink to accent" value={s.gradient} min={0} max={1} step={0.01} onChange={(v) => style({ gradient: v })} /> : null}
               <Slider label="Blossom" value={s.blossom} min={0} max={1} step={0.01} onChange={(v) => style({ blossom: v })} hint="Accent shapes on the branch tips." />
               {s.blossom > 0 ? (
                 <>
@@ -262,8 +265,12 @@ export default function ArborApp() {
                   <Slider label="Blossom size" value={s.blossomSize} min={0.2} max={4} step={0.05} onChange={(v) => style({ blossomSize: v })} format={(v) => `${v.toFixed(2)}×`} />
                 </>
               ) : null}
-              <Slider label="Wind" value={s.sway} min={0} max={1} step={0.01} onChange={(v) => style({ sway: v })} hint="Branches sway on screen. Exports stay still." />
-              <Slider label="Grow speed" value={s.speed} min={0.1} max={5} step={0.05} onChange={(v) => style({ speed: v })} format={(v) => `${v.toFixed(2)}×`} hint="How fast Grow plays on screen." />
+              <More>
+                <Slider label="Taper" value={s.taper} min={0} max={1} step={0.01} onChange={(v) => style({ taper: v })} hint="Thick trunk, thin twigs. Screen and PNG only." />
+                {s.fx.mode === 'palette' ? <Slider label="Ink to accent" value={s.gradient} min={0} max={1} step={0.01} onChange={(v) => style({ gradient: v })} /> : null}
+                <Slider label="Wind" value={s.sway} min={0} max={1} step={0.01} onChange={(v) => style({ sway: v })} hint="Branches sway on screen. Exports stay still." />
+                <Slider noVary label="Grow speed" value={s.speed} min={0.1} max={5} step={0.05} onChange={(v) => style({ speed: v })} format={(v) => `${v.toFixed(2)}×`} hint="How fast Grow plays on screen." />
+              </More>
             </Panel>
           </>
         ),
@@ -286,7 +293,7 @@ export default function ArborApp() {
           <>
             <Select label="Paper" value={paper} onChange={setPaper} options={PAPERS.map((p) => ({ value: p.id, label: `${p.name} (${Math.round(p.w)}×${Math.round(p.h)} mm)` }))} />
             <Switch label="Landscape" checked={landscape} onChange={setLandscape} />
-            <Slider label="Margin" value={margin} min={0} max={50} step={1} onChange={setMargin} format={(v) => `${v} mm`} />
+            <Slider noVary label="Margin" value={margin} min={0} max={50} step={1} onChange={setMargin} format={(v) => `${v} mm`} />
             <p className="field-hint t-mono">{Math.round(W)}×{Math.round(H)} mm · one pen</p>
           </>
         ) : (

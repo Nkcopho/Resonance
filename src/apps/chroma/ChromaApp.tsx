@@ -13,6 +13,7 @@ import { ShellGroup, ShellItem, ToolShell } from '../../suite/ToolShell';
 import { ExportDialog } from '../../suite/ToolWidgets';
 import { useToolCommands } from '../../suite/commands';
 import type { Command } from '../../ui/CommandPalette';
+import { More } from '../../ui/vary';
 import { Button, Panel, Segmented, Select, Slider, Switch } from '../../ui/components';
 import { IconCode, IconDice, IconImage, IconLayers, IconPalette, IconSliders, IconTrash, IconUndo, IconUpload, IconVector, IconCheck, IconPencil } from '../../ui/icons';
 import { addCustomPalette, customPalettes, removeCustomPalette } from '../../shared/palettes';
@@ -318,15 +319,17 @@ export default function ChromaApp() {
           <>
             <Panel title="Generate" icon={<IconSliders />}>
               <Select<Rule> label="Harmony" value={s.rule} onChange={(r) => style({ rule: r })} options={RULES.map((r) => ({ value: r.value, label: `${r.label}: ${r.blurb}` }))} />
-              <Slider label="Colours" value={s.colours.length} min={2} max={9} step={1} onChange={setCount} />
+              <Slider noVary label="Colours" value={s.colours.length} min={2} max={9} step={1} onChange={setCount} />
               <Switch label="Base hue from the seed" checked={s.hue < 0} onChange={(v) => style({ hue: v ? -1 : Math.round(hexToLch(s.colours[0]).h) })} hint="A locked colour always sets the base hue." />
               {s.hue >= 0 ? <Slider label="Base hue" value={s.hue} min={0} max={360} step={1} onChange={(v) => style({ hue: v })} format={(v) => `${Math.round(v)}°`} /> : null}
               <Slider label="Colourfulness" value={s.chroma} min={0} max={0.32} step={0.005} onChange={(v) => style({ chroma: v })} format={(v) => `C ${v.toFixed(3)}`} hint="OKLCH chroma. Pulled in where the screen can’t show it." />
-              <Slider label="Darkest" value={s.light[0]} min={0} max={1} step={0.01} onChange={(v) => style({ light: [v, s.light[1]] })} format={(v) => `L ${Math.round(v * 100)}`} />
-              <Slider label="Lightest" value={s.light[1]} min={0} max={1} step={0.01} onChange={(v) => style({ light: [s.light[0], v] })} format={(v) => `L ${Math.round(v * 100)}`} />
-              {s.rule === 'analogous' || s.rule === 'split' ? <Slider label="Hue spread" value={s.spread} min={0.2} max={2.5} step={0.05} onChange={(v) => style({ spread: v })} format={(v) => `${v.toFixed(2)}×`} hint="How far apart the neighbouring hues sit." /> : null}
-              <Slider label="Hue drift" value={s.jitter} min={0} max={90} step={1} onChange={(v) => style({ jitter: v })} format={(v) => `±${Math.round(v / 2)}°`} hint="Random hue change on every colour. 0 keeps the rule exact." />
-              <Slider label="Neutrals" value={s.neutrals} min={0} max={1} step={0.01} onChange={(v) => style({ neutrals: v })} format={(v) => `${Math.round(v * 100)}%`} hint="Share of colours made nearly grey, to calm a loud palette." />
+              <More>
+                <Slider label="Darkest" value={s.light[0]} min={0} max={1} step={0.01} onChange={(v) => style({ light: [v, s.light[1]] })} format={(v) => `L ${Math.round(v * 100)}`} />
+                <Slider label="Lightest" value={s.light[1]} min={0} max={1} step={0.01} onChange={(v) => style({ light: [s.light[0], v] })} format={(v) => `L ${Math.round(v * 100)}`} />
+                {s.rule === 'analogous' || s.rule === 'split' ? <Slider label="Hue spread" value={s.spread} min={0.2} max={2.5} step={0.05} onChange={(v) => style({ spread: v })} format={(v) => `${v.toFixed(2)}×`} hint="How far apart the neighbouring hues sit." /> : null}
+                <Slider label="Hue drift" value={s.jitter} min={0} max={90} step={1} onChange={(v) => style({ jitter: v })} format={(v) => `±${Math.round(v / 2)}°`} hint="Random hue change on every colour. 0 keeps the rule exact." />
+                <Slider label="Neutrals" value={s.neutrals} min={0} max={1} step={0.01} onChange={(v) => style({ neutrals: v })} format={(v) => `${Math.round(v * 100)}%`} hint="Share of colours made nearly grey, to calm a loud palette." />
+              </More>
               <Button block variant="primary" icon={<IconDice />} onClick={roll}>Generate</Button>
             </Panel>
             <Panel title="Edit colour" icon={<IconPencil />}>
@@ -334,9 +337,9 @@ export default function ChromaApp() {
                 <div className="field-head"><span className="field-label">Colour</span></div>
                 <Segmented<string> size="sm" value={String(selI)} onChange={(v) => setSel(Number(v))} label="Colour" options={s.colours.map((c, i) => ({ value: String(i), label: <span className="ch-pick"><i style={{ background: c }} />{i + 1}</span> }))} />
               </div>
-              <Slider label="Lightness" value={selLch.l} min={0} max={1} step={0.005} onChange={(v) => editLch({ l: v })} format={(v) => `L ${(v * 100).toFixed(1)}`} />
-              <Slider label="Chroma" value={selLch.c} min={0} max={0.37} step={0.002} onChange={(v) => editLch({ c: v })} format={(v) => `C ${v.toFixed(3)}`} />
-              <Slider label="Hue" value={selLch.h} min={0} max={360} step={0.5} onChange={(v) => editLch({ h: v })} format={(v) => `${v.toFixed(1)}°`} />
+              <Slider noVary label="Lightness" value={selLch.l} min={0} max={1} step={0.005} onChange={(v) => editLch({ l: v })} format={(v) => `L ${(v * 100).toFixed(1)}`} />
+              <Slider noVary label="Chroma" value={selLch.c} min={0} max={0.37} step={0.002} onChange={(v) => editLch({ c: v })} format={(v) => `C ${v.toFixed(3)}`} />
+              <Slider noVary label="Hue" value={selLch.h} min={0} max={360} step={0.5} onChange={(v) => editLch({ h: v })} format={(v) => `${v.toFixed(1)}°`} />
               <p className="field-hint">Click a swatch to pick it. Editing locks the colour so Generate keeps it.</p>
             </Panel>
             <Panel title="Arrange and check" icon={<IconLayers />} defaultOpen={false}>

@@ -13,6 +13,7 @@ import { ShellGroup, ShellItem, ToolShell } from '../../suite/ToolShell';
 import { ExportDialog } from '../../suite/ToolWidgets';
 import { useToolCommands } from '../../suite/commands';
 import type { Command } from '../../ui/CommandPalette';
+import { More } from '../../ui/vary';
 import { Button, Panel, Segmented, Select, Slider, Switch } from '../../ui/components';
 import { IconImage, IconLayers, IconPlay, IconSliders, IconUpload, IconVector, IconCode } from '../../ui/icons';
 import { PALETTES, getPalette } from '../../shared/palettes';
@@ -232,7 +233,7 @@ export default function PlatenApp() {
             {isImage ? (
               <Panel title="Lines" icon={<IconSliders />}>
                 <Slider label="Line spacing" value={s.spacing} min={1.5} max={20} step={0.1} onChange={(v) => update({ spacing: v })} format={(v) => `${v.toFixed(1)} px`} hint="In image pixels at the detail below." />
-                <Slider label="Detail" value={s.detail} min={120} max={900} step={10} onChange={(v) => update({ detail: v })} format={(v) => `${v} px`} />
+                <Slider noVary label="Detail" value={s.detail} min={120} max={900} step={10} onChange={(v) => update({ detail: v })} format={(v) => `${v} px`} />
                 {s.method === 'hatch' || s.method === 'contour' ? <Slider label={s.method === 'hatch' ? 'Tone bands' : 'Levels'} value={s.bands} min={1} max={5} step={1} onChange={(v) => update({ bands: v })} hint="Each band is its own pen." /> : null}
                 {s.method === 'hatch' ? (
                   <>
@@ -248,30 +249,34 @@ export default function PlatenApp() {
                 ) : null}
                 <Slider label="Brightness" value={s.brightness} min={-1} max={1} step={0.01} onChange={(v) => update({ brightness: v })} />
                 <Slider label="Contrast" value={s.contrast} min={0.3} max={3} step={0.01} onChange={(v) => update({ contrast: v })} />
-                <Slider label="Tone curve" value={s.gamma} min={0.3} max={3} step={0.01} onChange={(v) => update({ gamma: v })} format={(v) => v.toFixed(2)} hint="Below 1 darkens mid tones (more lines); above 1 keeps only the deep shadows." />
-                <Slider label="Soften" value={s.smooth} min={0} max={6} step={1} onChange={(v) => update({ smooth: v })} format={(v) => (v ? `${v} px` : 'Off')} hint="Blurs the image first, for calmer, longer lines." />
-                <Switch label="Invert" checked={s.invert} onChange={(invert) => update({ invert })} />
+                <More>
+                  <Slider label="Tone curve" value={s.gamma} min={0.3} max={3} step={0.01} onChange={(v) => update({ gamma: v })} format={(v) => v.toFixed(2)} hint="Below 1 darkens mid tones (more lines); above 1 keeps only the deep shadows." />
+                  <Slider label="Soften" value={s.smooth} min={0} max={6} step={1} onChange={(v) => update({ smooth: v })} format={(v) => (v ? `${v} px` : 'Off')} hint="Blurs the image first, for calmer, longer lines." />
+                  <Switch label="Invert" checked={s.invert} onChange={(invert) => update({ invert })} />
+                </More>
               </Panel>
             ) : null}
             <Panel title="Paper" icon={<IconImage />}>
               <Select label="Size" value={s.paper} onChange={(paper) => update({ paper })} options={PAPERS.map((x) => ({ value: x.id, label: `${x.name} (${Math.round(x.w)}×${Math.round(x.h)} mm)` }))} />
               <Switch label="Landscape" checked={s.landscape} onChange={(landscape) => update({ landscape })} />
               <Switch label="Rotate artwork 90°" checked={s.rotate} onChange={(rotate) => update({ rotate })} />
-              <Slider label="Margin" value={s.margin} min={0} max={50} step={1} onChange={(v) => update({ margin: v })} format={(v) => `${v} mm`} />
-              <Slider label="Scale" value={s.scale} min={0.1} max={1} step={0.01} onChange={(v) => update({ scale: v })} format={(v) => `${Math.round(v * 100)}%`} hint="100% fills the printable area." />
-              <Slider label="Move across" value={s.offsetX} min={-100} max={100} step={1} onChange={(v) => update({ offsetX: v })} format={(v) => `${v} mm`} />
-              <Slider label="Move down" value={s.offsetY} min={-100} max={100} step={1} onChange={(v) => update({ offsetY: v })} format={(v) => `${v} mm`} hint="Anything past the margin is clipped." />
-              <Switch label="Border at the margin" checked={s.frame} onChange={(frame) => update({ frame })} />
+              <Slider noVary label="Margin" value={s.margin} min={0} max={50} step={1} onChange={(v) => update({ margin: v })} format={(v) => `${v} mm`} />
+              <Slider noVary label="Scale" value={s.scale} min={0.1} max={1} step={0.01} onChange={(v) => update({ scale: v })} format={(v) => `${Math.round(v * 100)}%`} hint="100% fills the printable area." />
+              <More>
+                <Slider noVary label="Move across" value={s.offsetX} min={-100} max={100} step={1} onChange={(v) => update({ offsetX: v })} format={(v) => `${v} mm`} />
+                <Slider noVary label="Move down" value={s.offsetY} min={-100} max={100} step={1} onChange={(v) => update({ offsetY: v })} format={(v) => `${v} mm`} hint="Anything past the margin is clipped." />
+                <Switch label="Border at the margin" checked={s.frame} onChange={(frame) => update({ frame })} />
+              </More>
             </Panel>
-            <Panel title="Clean up" icon={<IconVector />}>
-              <Slider label="Simplify" value={s.simplify} min={0} max={0.5} step={0.01} onChange={(v) => update({ simplify: v })} format={(v) => `${v.toFixed(2)} mm`} hint="Drops points that bend the line less than this." />
-              <Slider label="Join ends" value={s.join} min={0} max={2} step={0.05} onChange={(v) => update({ join: v })} format={(v) => `${v.toFixed(2)} mm`} hint="Merges paths whose ends nearly touch, so the pen stays down." />
-              <Slider label="Drop specks" value={s.minLen} min={0} max={5} step={0.1} onChange={(v) => update({ minLen: v })} format={(v) => `${v.toFixed(1)} mm`} />
+            <Panel title="Clean up" icon={<IconVector />} defaultOpen={false}>
+              <Slider noVary label="Simplify" value={s.simplify} min={0} max={0.5} step={0.01} onChange={(v) => update({ simplify: v })} format={(v) => `${v.toFixed(2)} mm`} hint="Drops points that bend the line less than this." />
+              <Slider noVary label="Join ends" value={s.join} min={0} max={2} step={0.05} onChange={(v) => update({ join: v })} format={(v) => `${v.toFixed(2)} mm`} hint="Merges paths whose ends nearly touch, so the pen stays down." />
+              <Slider noVary label="Drop specks" value={s.minLen} min={0} max={5} step={0.1} onChange={(v) => update({ minLen: v })} format={(v) => `${v.toFixed(1)} mm`} />
               <Switch label="Reorder to cut travel" checked={s.order} onChange={(order) => update({ order })} hint={s.order && saved > 0 ? `Pen-up travel ${saved}% shorter: ${fmtLen(placed.before.travel)} down to ${fmtLen(placed.after.travel)}.` : 'Nearest-next ordering, drawing paths either way round.'} />
             </Panel>
             <Panel title="Pens" icon={<IconLayers />}>
-              <Slider label="Pen width" value={s.pen} min={0.1} max={2} step={0.05} onChange={(v) => update({ pen: v })} format={(v) => `${v.toFixed(2)} mm`} hint="The preview draws at this width, so you can see where lines will merge." />
-              <Slider label="Passes" value={s.passes} min={1} max={4} step={1} onChange={(v) => update({ passes: v })} format={(v) => `${v}×`} hint="Draws each line again for darker, more even ink. Multiplies the plot time." />
+              <Slider noVary label="Pen width" value={s.pen} min={0.1} max={2} step={0.05} onChange={(v) => update({ pen: v })} format={(v) => `${v.toFixed(2)} mm`} hint="The preview draws at this width, so you can see where lines will merge." />
+              <Slider noVary label="Passes" value={s.passes} min={1} max={4} step={1} onChange={(v) => update({ passes: v })} format={(v) => `${v}×`} hint="Draws each line again for darker, more even ink. Multiplies the plot time." />
               <Switch label="One pen for everything" checked={s.merge} onChange={(merge) => update({ merge })} />
               {isImage ? (
                 <div className="field">
@@ -281,8 +286,8 @@ export default function PlatenApp() {
               ) : <p className="field-hint">Pens come from the SVG's own colours.</p>}
             </Panel>
             <Panel title="Plotter" icon={<IconCode />} defaultOpen={false}>
-              <Slider label="Draw speed" value={s.drawSpeed} min={5} max={200} step={1} onChange={(v) => update({ drawSpeed: v })} format={(v) => `${v} mm/s`} />
-              <Slider label="Travel speed" value={s.travelSpeed} min={10} max={500} step={5} onChange={(v) => update({ travelSpeed: v })} format={(v) => `${v} mm/s`} />
+              <Slider noVary label="Draw speed" value={s.drawSpeed} min={5} max={200} step={1} onChange={(v) => update({ drawSpeed: v })} format={(v) => `${v} mm/s`} />
+              <Slider noVary label="Travel speed" value={s.travelSpeed} min={10} max={500} step={5} onChange={(v) => update({ travelSpeed: v })} format={(v) => `${v} mm/s`} />
               <div className="field">
                 <div className="field-head"><span className="field-label">Pen up / down G-code</span></div>
                 <div style={{ display: 'flex', gap: 8 }}>

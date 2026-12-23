@@ -19,6 +19,8 @@ import { TILINGS, getTiling, type IslamicStyle } from './engine/islamic';
 import { TRUCHET_SETS, type TruchetSet } from './engine/truchet';
 import { renderTile, tileSvg } from './engine/render';
 import { SuiteHeader } from '../../suite/SuiteHeader';
+import { VaryProvider } from '../../ui/vary';
+import { VaryButtons } from '../../suite/Vary';
 import { useToolCommands } from '../../suite/commands';
 import type { Command } from '../../ui/CommandPalette';
 import { Button, Modal, Panel, Segmented, Select, Slider, Switch } from '../../ui/components';
@@ -432,12 +434,16 @@ export default function TesseraApp() {
 
         {/* ---------- inspector ---------- */}
         <aside className="ts-sider ts-right" aria-label="Inspector" hidden={!rightOpen}>
+          <VaryProvider scope="tessera">
           <div className="ts-inspector-head">
             <div>
               <div className="ts-inspector-title">{info.name}</div>
               <div className="t-tertiary t-sm">{settings.family === 'wallpaper' ? `${LATTICE_NAMES[group.lattice]} lattice · ${group.ops.length} copies per cell` : info.blurb}</div>
             </div>
-            <Button size="sm" variant="text" iconOnly icon={<IconClose />} tip="Close inspector" onClick={() => setRightOpen(false)} className="show-sm" />
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flex: 'none' }}>
+              <VaryButtons />
+              <Button size="sm" variant="text" iconOnly icon={<IconClose />} tip="Close inspector" onClick={() => setRightOpen(false)} className="show-sm" />
+            </span>
           </div>
 
           {settings.family === 'wallpaper' ? (
@@ -494,6 +500,7 @@ export default function TesseraApp() {
                   />
                 </div>
                 <Slider
+                  noVary
                   label={tool === 'eraser' ? 'Eraser size' : 'Pen size'}
                   value={brushSize}
                   min={tool === 'eraser' ? 6 : 1}
@@ -558,9 +565,10 @@ export default function TesseraApp() {
           </Panel>
 
           <Panel title="View" icon={<IconImage />}>
-            <Slider label="Zoom" value={settings.zoom} min={0.25} max={6} step={0.05} onChange={(v) => update((s) => ({ ...s, zoom: v }))} format={(v) => `${Math.round(v * 100)}%`} hint="Scroll on the stage to zoom, drag to pan." />
+            <Slider noVary label="Zoom" value={settings.zoom} min={0.25} max={6} step={0.05} onChange={(v) => update((s) => ({ ...s, zoom: v }))} format={(v) => `${Math.round(v * 100)}%`} hint="Scroll on the stage to zoom, drag to pan." />
             <Switch label="Show repeat cell" checked={guides} onChange={setGuides} hint="Dashed: the lattice cell. Solid: the seamless tile. Never exported." />
           </Panel>
+          </VaryProvider>
         </aside>
         {(leftOpen || rightOpen) ? <div className="ts-scrim" onClick={() => { setLeftOpen(false); setRightOpen(false); }} /> : null}
       </div>

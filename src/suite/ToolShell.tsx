@@ -15,6 +15,8 @@ import { Button } from '../ui/components';
 import { IconClose, IconDownload, IconPanelLeft, IconPanelRight, IconShare, IconStar } from '../ui/icons';
 import { useHotkeys, modLabel } from '../shared/hotkeys';
 import { load, save } from '../shared/storage';
+import { VaryProvider } from '../ui/vary';
+import { VaryButtons } from './Vary';
 import './toolshell.css';
 
 export interface ToolShellProps {
@@ -81,6 +83,7 @@ export function ToolShell(p: ToolShellProps) {
   );
 
   return (
+    <VaryProvider scope={p.toolId}>
     <div className={`tshell${showLeft ? ' left-open' : ''}${showRight ? ' right-open' : ''}${p.className ? ` ${p.className}` : ''}`}>
       <SuiteHeader toolId={p.toolId} right={headerRight} />
       <div className="tshell-body">
@@ -111,7 +114,10 @@ export function ToolShell(p: ToolShellProps) {
                 <div className="tshell-inspector-title">{p.right!.title}</div>
                 {p.right!.sub ? <div className="t-tertiary t-sm">{p.right!.sub}</div> : null}
               </div>
-              <Button size="sm" variant="text" iconOnly icon={<IconClose />} tip="Close inspector" onClick={() => setRightOpen(false)} className="show-sm" />
+              <span className="tshell-inspector-actions">
+                <VaryButtons />
+                <Button size="sm" variant="text" iconOnly icon={<IconClose />} tip="Close inspector" onClick={() => setRightOpen(false)} className="show-sm" />
+              </span>
             </div>
             {p.right!.content}
           </aside>
@@ -120,6 +126,7 @@ export function ToolShell(p: ToolShellProps) {
       </div>
       {p.children}
     </div>
+    </VaryProvider>
   );
 }
 

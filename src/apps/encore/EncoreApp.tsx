@@ -497,15 +497,15 @@ export default function EncoreApp() {
                 })}
                 {grp === 'Sound' ? (
                   <>
-                    <Slider label="Bass up to" value={s.bands.low} min={40} max={600} step={5} onChange={(v) => setS((cur) => ({ ...cur, bands: { ...cur.bands, low: v, high: Math.max(cur.bands.high, v * 2) } }))} format={(v) => `${Math.round(v)} Hz`} hint="Kick drums and bass lines live below about 150 Hz." />
-                    <Slider label="Highs from" value={s.bands.high} min={800} max={12000} step={50} onChange={(v) => setS((cur) => ({ ...cur, bands: { ...cur.bands, high: Math.max(v, cur.bands.low * 2) } }))} format={(v) => (v >= 1000 ? `${(v / 1000).toFixed(1)} kHz` : `${Math.round(v)} Hz`)} hint="Hats and cymbals sit above about 5 kHz. Mid is everything in between." />
+                    <Slider noVary label="Bass up to" value={s.bands.low} min={40} max={600} step={5} onChange={(v) => setS((cur) => ({ ...cur, bands: { ...cur.bands, low: v, high: Math.max(cur.bands.high, v * 2) } }))} format={(v) => `${Math.round(v)} Hz`} hint="Kick drums and bass lines live below about 150 Hz." />
+                    <Slider noVary label="Highs from" value={s.bands.high} min={800} max={12000} step={50} onChange={(v) => setS((cur) => ({ ...cur, bands: { ...cur.bands, high: Math.max(v, cur.bands.low * 2) } }))} format={(v) => (v >= 1000 ? `${(v / 1000).toFixed(1)} kHz` : `${Math.round(v)} Hz`)} hint="Hats and cymbals sit above about 5 kHz. Mid is everything in between." />
                     <Switch label="Auto-level bands" checked={s.bands.auto} onChange={(auto) => setS((cur) => ({ ...cur, bands: { ...cur.bands, auto } }))} hint="Each band is scaled to its own recent peak, so quiet highs move things as clearly as loud bass." />
                   </>
                 ) : null}
               </Panel>
             ))}
             <Panel title="Show" icon={<IconExpand />} defaultOpen>
-              <Slider label="Tempo" value={s.tempo.bpm} min={40} max={220} step={0.5} onChange={(bpm) => setS((cur) => ({ ...cur, tempo: { ...cur.tempo, bpm } }))} format={(v) => `${v} bpm`} />
+              <Slider noVary label="Tempo" value={s.tempo.bpm} min={40} max={220} step={0.5} onChange={(bpm) => setS((cur) => ({ ...cur, tempo: { ...cur.tempo, bpm } }))} format={(v) => `${v} bpm`} />
               <Switch label="Lock to tempo" checked={s.tempo.lock} onChange={(lock) => { if (lock) eng.current?.resync(); setS((cur) => ({ ...cur, tempo: { ...cur.tempo, lock } })); }} hint="Kicks and bars come from the clock instead of the drums, so effects land on the beat even when the kick is buried. T taps, R makes the next beat bar one." />
               <div className="en-row">
                 <Button size="sm" onClick={tap}>Tap</Button>
