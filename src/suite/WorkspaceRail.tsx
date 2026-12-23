@@ -7,7 +7,7 @@ import type { ComponentType, SVGProps } from 'react';
 import { navigate, useRoute } from '../shared/router';
 import { toggleRail, useRailOpen } from './railState';
 import { useHotkeys, modLabel } from '../shared/hotkeys';
-import { TOOLS } from './tools';
+import { toolsByGroup } from './tools';
 import { Logo } from './SuiteHeader';
 import { IconCollapse, IconExpand, IconHome } from '../ui/icons';
 
@@ -25,7 +25,7 @@ export function WorkspaceRail() {
       onClick={onClick}
       disabled={disabled}
       aria-current={current === id ? 'page' : undefined}
-      data-tip={open ? undefined : label}
+      data-tip={open ? undefined : sub ? `${label} · ${sub}` : label}
       data-tip-pos="right"
     >
       <Icon size={18} />
@@ -44,10 +44,14 @@ export function WorkspaceRail() {
       </button>
       <div className="ws-list">
         {item('home', 'Home', IconHome, () => navigate('/'), 'Tools and gallery')}
-        <div className="ws-heading"><span className="ws-label">Workspaces</span></div>
-        {TOOLS.map((t) =>
-          item(t.id, t.name, t.Icon, () => navigate(`/${t.id}`), t.status === 'ready' ? undefined : `Phase ${t.phase}`, t.status !== 'ready'),
-        )}
+        {toolsByGroup().map((g) => (
+          <div key={g.id} className="ws-group" role="group" aria-label={g.name}>
+            <div className="ws-heading"><span className="ws-label">{g.name}</span></div>
+            {g.tools.map((t) =>
+              item(t.id, t.name, t.Icon, () => navigate(`/${t.id}`), t.status === 'ready' ? t.short : `Phase ${t.phase}`, t.status !== 'ready'),
+            )}
+          </div>
+        ))}
       </div>
       <div className="ws-foot">
         <button

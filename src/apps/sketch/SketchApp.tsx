@@ -24,6 +24,8 @@ import {
 } from './engine/affectors';
 import { ExportModal, type ExportKind, type ExportStart } from './ExportModal';
 import { SuiteHeader } from '../../suite/SuiteHeader';
+import { VaryProvider } from '../../ui/vary';
+import { VaryButtons } from '../../suite/Vary';
 import { useToolCommands } from '../../suite/commands';
 import type { Command } from '../../ui/CommandPalette';
 import { Button, Kbd, Panel, Segmented, Select, Slider, Switch } from '../../ui/components';
@@ -525,12 +527,14 @@ export default function SketchApp() {
 
         {/* ---------- inspector ---------- */}
         <aside className="sk-sider sk-right" aria-label="Inspector" hidden={!rightOpen}>
+          <VaryProvider scope="sketchbook">
           <div className="sk-inspector-head">
             <div>
               <div className="sk-inspector-title">{mode.name}</div>
               <div className="t-tertiary t-sm">{mode.interaction === 'mouse' ? 'Responds to your cursor' : 'View only'}</div>
             </div>
             <div style={{ display: 'flex', gap: 2 }}>
+              <VaryButtons />
               <Button size="sm" variant="text" iconOnly icon={<IconShare />} tip="Copy share link" onClick={() => void shareLink()} className="show-sm" />
               <Button size="sm" variant="text" iconOnly icon={<IconClose />} tip="Close inspector" onClick={() => setRightOpen(false)} className="show-sm" />
             </div>
@@ -664,7 +668,7 @@ export default function SketchApp() {
           </Panel>
 
           <Panel title="Motion" icon={<IconSpeed />}>
-            <Slider label="Speed" value={speed} min={0.1} max={3} step={0.05} onChange={setSpeed} format={(v) => `${v.toFixed(2)}×`} />
+            <Slider noVary label="Speed" value={speed} min={0.1} max={3} step={0.05} onChange={setSpeed} format={(v) => `${v.toFixed(2)}×`} />
             {mode.interaction === 'mouse' ? (
               <>
                 <div className="field">
@@ -676,7 +680,7 @@ export default function SketchApp() {
                     options={[{ value: 'off', label: 'Off' }, { value: 'attract', label: 'Attract' }, { value: 'repel', label: 'Repel' }]}
                   />
                 </div>
-                {mouseMode !== 'off' ? <Slider label="Cursor strength" value={mouseStrength} min={0} max={3} step={0.05} onChange={setMouseStrength} /> : null}
+                {mouseMode !== 'off' ? <Slider noVary label="Cursor strength" value={mouseStrength} min={0} max={3} step={0.05} onChange={setMouseStrength} /> : null}
               </>
             ) : (
               <p className="field-hint">This generator doesn't react to the cursor.</p>
@@ -731,6 +735,7 @@ export default function SketchApp() {
             </div>
             <p className="field-hint">Exports are {canvasSize.w * 2}×{canvasSize.h * 2} px at native resolution.</p>
           </Panel>
+          </VaryProvider>
         </aside>
         {(leftOpen || rightOpen) ? <div className="sk-scrim" onClick={() => { setLeftOpen(false); setRightOpen(false); }} /> : null}
       </div>

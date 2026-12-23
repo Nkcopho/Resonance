@@ -196,7 +196,91 @@ const platen: Draw = (ctx, w, h, ink, accent) => {
   }
 };
 
+// a fractal plant: Arbor's cover
+const arbor: Draw = (ctx, w, h, ink, accent) => {
+  ctx.lineCap = 'round';
+  const branch = (x: number, y: number, a: number, len: number, d: number) => {
+    if (d === 0) { ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(x, y, 1.6, 0, Math.PI * 2); ctx.fill(); return; }
+    const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
+    ctx.strokeStyle = ink;
+    ctx.globalAlpha = 0.85;
+    ctx.lineWidth = Math.max(0.6, d * 0.55);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x2, y2); ctx.stroke();
+    branch(x2, y2, a - 0.42 + d * 0.02, len * 0.74, d - 1);
+    branch(x2, y2, a + 0.36, len * 0.68, d - 1);
+  };
+  branch(w / 2, h * 0.98, -Math.PI / 2, h * 0.26, 8);
+};
+
+// Voronoi cells, by brute force (the home screen doesn't load Facet): Facet's cover
+const facet: Draw = (ctx, w, h, ink, accent) => {
+  const r = rng(21);
+  const pts = Array.from({ length: 70 }, () => [r() * w, r() * h]);
+  const hot = new Set([3, 11, 19, 27, 40, 52]);
+  const step = 1;
+  for (let y = 0; y < h; y += step) for (let x = 0; x < w; x += step) {
+    let a = Infinity, b = Infinity, ia = 0;
+    pts.forEach(([px, py], i) => { const d = Math.hypot(px - x, py - y); if (d < a) { b = a; a = d; ia = i; } else if (d < b) b = d; });
+    if (b - a < 1.1) { ctx.fillStyle = ink; ctx.globalAlpha = 0.9; ctx.fillRect(x, y, step, step); }
+    else if (hot.has(ia)) { ctx.fillStyle = accent; ctx.globalAlpha = 0.85; ctx.fillRect(x, y, step, step); }
+  }
+};
+
+// halftone letters: Glyph's cover
+const glyph: Draw = (ctx, w, h, ink, accent) => {
+  const m = document.createElement('canvas');
+  m.width = Math.round(w); m.height = Math.round(h);
+  const g = m.getContext('2d')!;
+  g.font = `900 ${Math.round(h * 0.62)}px Impact, "Arial Black", sans-serif`;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('Aa', w / 2, h / 2 + h * 0.03);
+  const d = g.getImageData(0, 0, m.width, m.height).data;
+  const sp = 7;
+  for (let y = sp / 2; y < h; y += sp) for (let x = sp / 2; x < w; x += sp) {
+    let c = 0;
+    for (let k = 0; k < 4; k++) { const xx = Math.min(m.width - 1, Math.round(x + (k % 2) * 2 - 1)), yy = Math.min(m.height - 1, Math.round(y + (k >> 1) * 2 - 1)); c += d[(yy * m.width + xx) * 4 + 3] / 255; }
+    c /= 4;
+    const wave = 0.75 + 0.25 * Math.sin((x + y) * 0.05);
+    if (c < 0.05) continue;
+    ctx.fillStyle = (x * 7 + y * 13) % 97 < 6 ? accent : ink;
+    ctx.globalAlpha = 0.9;
+    ctx.beginPath(); ctx.arc(x, y, c * sp * 0.5 * wave, 0, Math.PI * 2); ctx.fill();
+  }
+};
+
+// sorted, torn bands: Static's cover
+const staticArt: Draw = (ctx, w, h, ink, accent) => {
+  const r = rng(5);
+  for (let y = 0; y < h; y += 3) {
+    const shift = r() < 0.12 ? (r() - 0.5) * 60 : 0;
+    const run = w * (0.25 + 0.5 * Math.abs(Math.sin(y * 0.035)));
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = ink;
+    ctx.fillRect(w * 0.12 + shift, y, run, 2);
+    if (r() < 0.18) { ctx.fillStyle = accent; ctx.fillRect(w * 0.12 + run + shift + 4, y, 14 + r() * 40, 2); }
+  }
+};
+
+// overlapping colour discs: Chroma's cover
+const chroma: Draw = (ctx, w, h, ink, accent) => {
+  const cols = ['#1F2A44', '#3E5C76', '#E8A33D', '#D1495B', accent, ink];
+  const R = h * 0.3;
+  ctx.globalCompositeOperation = 'multiply';
+  cols.slice(0, 5).forEach((c, i) => {
+    const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+    ctx.globalAlpha = 0.8;
+    ctx.fillStyle = c;
+    ctx.beginPath(); ctx.arc(w / 2 + Math.cos(a) * R * 0.62, h / 2 + Math.sin(a) * R * 0.62, R, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.globalCompositeOperation = 'source-over';
+};
+
 const ART: Record<string, Draw> = {
+  arbor,
+  facet,
+  glyph,
+  static: staticArt,
+  chroma,
   morphogen,
   pendula,
   encore,

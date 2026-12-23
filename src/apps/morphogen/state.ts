@@ -8,6 +8,36 @@ import { FX_DEFAULT, sanitizeFx, type ColourFx } from '../../shared/colour';
 export type SeedKind = 'spots' | 'centre' | 'ring' | 'noise' | 'stripes';
 export type Look = 'smooth' | 'contour' | 'relief';
 
+export type MaskShape = 'none' | 'circle' | 'ring' | 'square' | 'hexagon' | 'triangle' | 'star' | 'heart' | 'text' | 'picture' | 'drawn';
+export const MASK_SHAPES: MaskShape[] = ['none', 'circle', 'ring', 'square', 'hexagon', 'triangle', 'star', 'heart', 'text', 'picture', 'drawn'];
+
+/** the area the reaction may grow in */
+export interface MaskSettings {
+  shape: MaskShape;
+  /** share of the stage's short side (text: of its width) */
+  size: number;
+  /** centre offset, -1..1 across and up the stage */
+  x: number;
+  y: number;
+  rot: number;
+  /** ring thickness as a share of its radius */
+  band: number;
+  /** edge feather, 0 = hard */
+  soft: number;
+  /** grow outside the shape instead */
+  invert: boolean;
+  /** accent line along the edge, 0..1 */
+  outline: number;
+  /** words for the text mask; | starts a new line */
+  text: string;
+  /** picture: how dark counts as inside */
+  cut: number;
+}
+
+export const MASK_DEFAULTS: MaskSettings = {
+  shape: 'none', size: 0.8, x: 0, y: 0, rot: 0, band: 0.35, soft: 0.15, invert: false, outline: 0.4, text: 'GROW', cut: 0.5,
+};
+
 export interface Preset { id: string; name: string; f: number; k: number; blurb: string; seed?: SeedKind }
 
 /** Gray-Scott regimes (after Pearson 1993 and Munafo's xmorphia map) */
@@ -64,6 +94,7 @@ export interface Settings {
   depth: number;
   /** shared colour effects */
   fx: ColourFx;
+  mask: MaskSettings;
   brush: number;
 }
 
@@ -92,6 +123,7 @@ export const DEFAULTS: Settings = {
   light: 130,
   depth: 9,
   fx: FX_DEFAULT,
+  mask: MASK_DEFAULTS,
   brush: 18,
 };
 
@@ -119,6 +151,17 @@ export function sanitize(v: unknown): Settings {
   s.light = clamp(s.light, 0, 360);
   s.depth = clamp(s.depth, 1, 30);
   s.fx = sanitizeFx(s.fx);
+  const m = s.mask;
+  if (!MASK_SHAPES.includes(m.shape)) m.shape = 'none';
+  m.size = clamp(m.size, 0.1, 1.5);
+  m.x = clamp(m.x, -1, 1);
+  m.y = clamp(m.y, -1, 1);
+  m.rot = clamp(m.rot, -180, 180);
+  m.band = clamp(m.band, 0.05, 0.9);
+  m.soft = clamp(m.soft, 0, 1);
+  m.outline = clamp(m.outline, 0, 1);
+  m.cut = clamp(m.cut, 0.05, 0.95);
+  m.text = String(m.text).slice(0, 40);
   if (!SEEDS.includes(s.seedKind)) s.seedKind = 'spots';
   if (!LOOKS.includes(s.look)) s.look = 'smooth';
   if (!PRESETS.some((p) => p.id === s.preset)) s.preset = 'custom';
@@ -129,5 +172,7 @@ export function sanitize(v: unknown): Settings {
 export function shareState(s: Settings) {
   const { brush: _b, ...rest } = s;
   void _b;
+  // a picture or a drawn area stays on this device, so the link drops it
+  if (s.mask.shape === 'picture' || s.mask.shape === 'drawn') return { ...rest, mask: { ...s.mask, shape: 'none' as const } };
   return rest;
 }

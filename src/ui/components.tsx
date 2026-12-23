@@ -10,7 +10,8 @@ import {
   type ButtonHTMLAttributes,
   type ReactNode,
 } from 'react';
-import { IconChevron, IconClose } from './icons';
+import { IconChevron, IconClose, IconLock, IconUnlock } from './icons';
+import { PanelTitleCtx, useVaryEntry } from './vary';
 import { useToasts } from '../shared/toast';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
@@ -85,7 +86,7 @@ function decimals(step: number) {
   return Math.min(4, Math.max(0, Math.round(-Math.log10(step))));
 }
 
-export function Slider({ label, value, min, max, step = 0.01, hint, onChange, format, disabled }: {
+export function Slider({ label, value, min, max, step = 0.01, hint, onChange, format, disabled, noVary }: {
   label: string;
   value: number;
   min: number;
@@ -95,9 +96,12 @@ export function Slider({ label, value, min, max, step = 0.01, hint, onChange, fo
   onChange: (v: number) => void;
   format?: (v: number) => string;
   disabled?: boolean;
+  /** leave out of Vary (sizes of tools, view settings) */
+  noVary?: boolean;
 }) {
   const id = useId();
   const dec = decimals(step);
+  const lock = useVaryEntry(label, { min, max, step, value, disabled, noVary, onChange });
   const [draft, setDraft] = useState<string | null>(null);
   const pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
   const commit = (raw: string) => {
@@ -109,6 +113,18 @@ export function Slider({ label, value, min, max, step = 0.01, hint, onChange, fo
     <div className="field">
       <div className="field-head">
         <label className="field-label" htmlFor={id}>{label}</label>
+        {lock ? (
+          <button
+            type="button"
+            className={cx('lock', lock.locked && 'on')}
+            aria-pressed={lock.locked}
+            aria-label={lock.locked ? `Unlock ${label}` : `Lock ${label}`}
+            title={lock.locked ? 'Locked: Vary leaves it alone' : 'Lock, so Vary leaves it alone'}
+            onClick={lock.toggle}
+          >
+            {lock.locked ? <IconLock size={12} /> : <IconUnlock size={12} />}
+          </button>
+        ) : null}
       </div>
       <div className="slider">
         <input
@@ -211,7 +227,7 @@ export function Panel({ title, icon, extra, defaultOpen = true, children }: {
         {title}
         {extra ? <span className="extra" onClick={(e) => e.preventDefault()}>{extra}</span> : null}
       </summary>
-      <div className="panel-body">{children}</div>
+      <div className="panel-body"><PanelTitleCtx.Provider value={title}>{children}</PanelTitleCtx.Provider></div>
     </details>
   );
 }

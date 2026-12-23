@@ -5,6 +5,9 @@
 .home-hero p { margin: 0 0 8px; max-width: 640px; color: var(--c-text-secondary); font-size: 16px; line-height: 1.6; }
 .home-hint { display: flex; align-items: center; gap: 4px; font-size: 13px !important; }
 
+.tool-group { max-width: 1120px; margin: 0 auto 36px; }
+.tool-group-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 14px; }
+.tool-group-head h2 { margin: 0; font-size: 20px; font-weight: 600; }
 .tool-grid {
   max-width: 1120px;
   margin: 0 auto;

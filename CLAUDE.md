@@ -39,9 +39,16 @@
   content, not layout.
 - Shared engines: `src/shared/gl.ts` (WebGL2), `plot.ts` (polylines, SVG in
   and out, path ordering, paper sizes, G-code), `midi.ts` (MIDI learn),
-  `recorder.ts` (WebM), `share.ts` (share links and saved sessions).
+  `recorder.ts` (WebM), `share.ts` (share links and saved sessions),
+  `random.ts` (seeded rng, noise), `image.ts` (open, drop or paste a picture).
+- Palettes: `shared/palettes.ts` holds the built-ins plus the person's own
+  (ids `u-…`, added from Chroma); `PaletteSwatches` shows both.
 - Colour effects: `src/shared/colour.ts` (OKLab/OKLCH, `ColourFx` with mode
   palette / ramp / spectrum, hue rotate, palette shift, palette spin;
   `fxPalette`, `makeRamp`, `rampStops` + `RAMP_GLSL` for shaders) and the
   `ColourFxControls` widget in `src/suite/ColourFx.tsx`. Put it under a
   tool's palette swatches and store it as `fx` in the tool's settings.
+- Essentials first: put a panel's less-used controls in `<More>` from
+  `src/ui/vary.tsx`. Every `Slider` under a `VaryProvider` (ToolShell adds
+  one) gets a lock and joins the inspector's Vary button; mark tool sizes,
+  view and plotter settings `noVary`.

@@ -12,6 +12,7 @@ import { ShellGroup, ShellItem, ToolShell } from '../../suite/ToolShell';
 import { ExportDialog, PaletteSwatches } from '../../suite/ToolWidgets';
 import { useToolCommands } from '../../suite/commands';
 import type { Command } from '../../ui/CommandPalette';
+import { More } from '../../ui/vary';
 import { Button, Panel, Segmented, Select, Slider, Switch } from '../../ui/components';
 import { IconDice, IconImage, IconPalette, IconPlay, IconSliders, IconVector, IconSpeed } from '../../ui/icons';
 import { PALETTES, getPalette } from '../../shared/palettes';
@@ -185,11 +186,13 @@ export default function PendulaApp() {
       <Slider label="Lines" value={s.waves.lines} min={2} max={240} step={1} onChange={(v) => update({ waves: { ...s.waves, lines: v } })} />
       <Slider label="Amplitude" value={s.waves.amp} min={0} max={2.5} step={0.01} onChange={(v) => update({ waves: { ...s.waves, amp: v } })} />
       <Slider label="Frequency" value={s.waves.freq} min={0.2} max={12} step={0.05} onChange={(v) => update({ waves: { ...s.waves, freq: v } })} />
-      <Slider label="Harmonics" value={s.waves.harm} min={1} max={8} step={1} onChange={(v) => update({ waves: { ...s.waves, harm: v } })} />
-      <Slider label="Phase drift" value={s.waves.drift} min={-0.5} max={0.5} step={0.001} onChange={(v) => update({ waves: { ...s.waves, drift: v } })} format={(v) => v.toFixed(3)} hint="How far each line's wave shifts from the one above. Small values make moiré." />
-      <Slider label="Noise" value={s.waves.noise} min={0} max={1} step={0.01} onChange={(v) => update({ waves: { ...s.waves, noise: v } })} />
-      <Switch label="Rings" checked={s.waves.rings} onChange={(v) => update({ waves: { ...s.waves, rings: v } })} />
-      <Switch label={s.waves.rings ? 'Calmer at the centre' : 'Fade at the edges'} checked={s.waves.env} onChange={(v) => update({ waves: { ...s.waves, env: v } })} />
+      <More>
+        <Slider label="Harmonics" value={s.waves.harm} min={1} max={8} step={1} onChange={(v) => update({ waves: { ...s.waves, harm: v } })} />
+        <Slider label="Phase drift" value={s.waves.drift} min={-0.5} max={0.5} step={0.001} onChange={(v) => update({ waves: { ...s.waves, drift: v } })} format={(v) => v.toFixed(3)} hint="How far each line's wave shifts from the one above. Small values make moiré." />
+        <Slider label="Noise" value={s.waves.noise} min={0} max={1} step={0.01} onChange={(v) => update({ waves: { ...s.waves, noise: v } })} />
+        <Switch label="Rings" checked={s.waves.rings} onChange={(v) => update({ waves: { ...s.waves, rings: v } })} />
+        <Switch label={s.waves.rings ? 'Calmer at the centre' : 'Fade at the edges'} checked={s.waves.env} onChange={(v) => update({ waves: { ...s.waves, env: v } })} />
+      </More>
     </Panel>
   ) : (
     <>
@@ -256,8 +259,10 @@ export default function PendulaApp() {
               <ColourFxControls value={s.fx} pal={s.pal} onChange={(fx) => style({ fx })} hint={s.fx.mode === 'palette' ? undefined : 'Colour runs along the line from first stroke to last. Screen and PNG only: the plotter SVG is one pen.'} />
               <Slider label="Weight" value={s.weight} min={0.2} max={4} step={0.05} onChange={(v) => style({ weight: v })} />
               <Slider label="Opacity" value={s.alpha} min={0.05} max={1} step={0.01} onChange={(v) => style({ alpha: v })} hint="Low opacity shows where the pen passes most." />
-              {s.fx.mode === 'palette' ? <Slider label="Ink to accent" value={s.gradient} min={0} max={1} step={0.01} onChange={(v) => style({ gradient: v })} hint="Colour shifts along the line, from first stroke to last. Screen only: the plotter SVG is one pen." /> : null}
-              <Slider label="Pen running dry" value={s.fade} min={0} max={1} step={0.01} onChange={(v) => style({ fade: v })} format={(v) => (v ? `${Math.round(v * 100)}%` : 'Off')} hint="The line fades from first stroke to last." />
+              <More>
+                {s.fx.mode === 'palette' ? <Slider label="Ink to accent" value={s.gradient} min={0} max={1} step={0.01} onChange={(v) => style({ gradient: v })} hint="Colour shifts along the line, from first stroke to last. Screen only: the plotter SVG is one pen." /> : null}
+                <Slider label="Pen running dry" value={s.fade} min={0} max={1} step={0.01} onChange={(v) => style({ fade: v })} format={(v) => (v ? `${Math.round(v * 100)}%` : 'Off')} hint="The line fades from first stroke to last." />
+              </More>
             </Panel>
           </>
         ),
@@ -280,8 +285,8 @@ export default function PendulaApp() {
           <>
             <Select label="Paper" value={paper} onChange={setPaper} options={PAPERS.map((p) => ({ value: p.id, label: `${p.name} (${Math.round(p.w)}×${Math.round(p.h)} mm)` }))} />
             <Switch label="Landscape" checked={landscape} onChange={setLandscape} />
-            <Slider label="Margin" value={margin} min={0} max={50} step={1} onChange={setMargin} format={(v) => `${v} mm`} />
-            <Slider label="Pen width" value={pen} min={0.1} max={2} step={0.05} onChange={setPen} format={(v) => `${v.toFixed(2)} mm`} hint="Only for the preview in Inkscape or Illustrator; the plotter uses your pen." />
+            <Slider noVary label="Margin" value={margin} min={0} max={50} step={1} onChange={setMargin} format={(v) => `${v} mm`} />
+            <Slider noVary label="Pen width" value={pen} min={0.1} max={2} step={0.05} onChange={setPen} format={(v) => `${v.toFixed(2)} mm`} hint="Only for the preview in Inkscape or Illustrator; the plotter uses your pen." />
             <p className="field-hint t-mono">{Math.round(W)}×{Math.round(H)} mm · {(plotLen / 1000).toFixed(1)} m of line</p>
           </>
         ) : (

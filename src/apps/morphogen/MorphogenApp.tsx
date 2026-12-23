@@ -6,14 +6,16 @@
 // ---------------------------------------------------------------------------
 import { ColourFxControls } from '../../suite/ColourFx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createEngine, type MorphogenEngine } from './engine';
-import { PRESETS, sanitize, shareState, type Look, type SeedKind, type Settings } from './state';
+import { createEngine, type MorphogenEngine, type Tool } from './engine';
+import { MASK_DEFAULTS, PRESETS, sanitize, shareState, type Look, type MaskSettings, type MaskShape, type SeedKind, type Settings } from './state';
+import { openPicture, usePictureDrop, type Picture } from '../../shared/image';
 import { ShellGroup, ShellItem, ToolShell } from '../../suite/ToolShell';
 import { ExportDialog, PaletteSwatches, clock } from '../../suite/ToolWidgets';
 import { useToolCommands } from '../../suite/commands';
 import type { Command } from '../../ui/CommandPalette';
+import { More } from '../../ui/vary';
 import { Button, Panel, Segmented, Select, Slider, Switch } from '../../ui/components';
-import { IconDice, IconFilm, IconImage, IconPalette, IconPause, IconPencil, IconPlay, IconReset, IconSliders, IconStep, IconVector } from '../../ui/icons';
+import { IconDice, IconFilm, IconShape, IconTrash, IconImage, IconPalette, IconPause, IconPencil, IconPlay, IconReset, IconSliders, IconStep, IconVector } from '../../ui/icons';
 import { PALETTES, getPalette } from '../../shared/palettes';
 import { useRoute } from '../../shared/router';
 import { toast } from '../../shared/toast';
@@ -27,7 +29,7 @@ import { canRecord, canvasToPng, recordCanvas, type Recording } from '../../shar
 import { isolines, optimize, toSvg, type Path } from '../../shared/plot';
 
 const TOOL_ID = 'morphogen';
-type Brush = 'off' | 'paint' | 'erase';
+type Brush = 'off' | Tool;
 type ExportKind = 'png' | 'svg' | 'video';
 
 export default function MorphogenApp() {
@@ -48,6 +50,15 @@ export default function MorphogenApp() {
   const sRef = useRef(s);
   sRef.current = s;
   const update = useCallback((patch: Partial<Settings>) => setS((p) => ({ ...p, ...patch })), []);
+  const setMask = useCallback((patch: Partial<MaskSettings>) => setS((p) => ({ ...p, mask: { ...p.mask, ...patch } })), []);
+  const [picture, setPicture] = useState<Picture | null>(null);
+  const takePicture = (p: Picture) => {
+    setPicture(p);
+    setMask({ shape: 'picture' });
+    toast(`Growing inside the dark parts of ${p.name}`, 'success');
+  };
+  usePictureDrop(takePicture);
+  const choosePicture = async () => { const p = await openPicture(); if (p) takePicture(p); };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -64,6 +75,11 @@ export default function MorphogenApp() {
   useEffect(() => { eng.current?.set(s); }, [s]);
   useEffect(() => { eng.current?.setPlaying(playing); }, [playing]);
   useEffect(() => { eng.current?.setTool(brushMode === 'off' ? null : brushMode); }, [brushMode]);
+  useEffect(() => { eng.current?.setMaskPicture(picture); }, [picture]);
+  // the area brushes only make sense while drawing your own area
+  useEffect(() => {
+    if (s.mask.shape !== 'drawn' && (brushMode === 'area' || brushMode === 'cut')) setBrushMode('off');
+  }, [s.mask.shape, brushMode]);
   useEffect(() => {
     const t = setTimeout(() => save(`${TOOL_ID}:session`, s), 400);
     return () => clearTimeout(t);
@@ -191,7 +207,10 @@ export default function MorphogenApp() {
       <span className="divider-v" />
       <Button icon={<IconPencil />} active={brushMode !== 'off'} tip="Brush (B paint, E erase)" onClick={() => setBrushMode((m) => (m === 'off' ? 'paint' : 'off'))}>Brush</Button>
       {brushMode !== 'off' ? (
-        <Segmented<Brush> size="sm" value={brushMode} onChange={setBrushMode} label="Brush mode" options={[{ value: 'paint', label: 'Paint' }, { value: 'erase', label: 'Erase' }]} />
+        <Segmented<Brush> size="sm" value={brushMode} onChange={setBrushMode} label="Brush mode" options={[
+          { value: 'paint', label: 'Paint' }, { value: 'erase', label: 'Erase' },
+          ...(s.mask.shape === 'drawn' ? [{ value: 'area' as const, label: 'Area' }, { value: 'cut' as const, label: 'Cut' }] : []),
+        ]} />
       ) : null}
       <span className="gap" />
       {rec ? (
@@ -223,13 +242,83 @@ export default function MorphogenApp() {
         <Panel title="Chemistry" icon={<IconSliders />} extra={preset ? <Button size="sm" variant="text" onClick={() => pick(preset.id)} tip="Back to the preset">Reset</Button> : undefined}>
           <Slider label="Feed" value={s.f} min={0.005} max={0.11} step={0.0005} onChange={(v) => update({ f: v, preset: s.preset === 'map' ? 'map' : 'custom' })} format={(v) => v.toFixed(4)} hint="How fast U is fed in. Small changes move between regimes." disabled={s.preset === 'map'} />
           <Slider label="Kill" value={s.k} min={0.04} max={0.072} step={0.0001} onChange={(v) => update({ k: v, preset: s.preset === 'map' ? 'map' : 'custom' })} format={(v) => v.toFixed(4)} hint="How fast V is removed." disabled={s.preset === 'map'} />
-          <Slider label="Diffusion" value={s.du} min={0.3} max={1} step={0.01} onChange={(v) => update({ du: v })} hint="Lower makes finer, tighter features." />
-          <Slider label="V to U ratio" value={s.ratio} min={0.25} max={0.75} step={0.01} onChange={(v) => update({ ratio: v })} hint="Turing patterns need V to spread slower than U." />
-          <Slider label="Spread across plate" value={s.vary} min={0} max={1} step={0.01} onChange={(v) => update({ vary: v })} hint="Feed and kill drift across the plate, so regimes blend." disabled={s.preset === 'map'} />
-          {s.vary > 0 && s.preset !== 'map' ? <Slider label="Spread direction" value={s.varyAngle} min={0} max={360} step={1} onChange={(v) => update({ varyAngle: v })} format={(v) => `${Math.round(v)}°`} /> : null}
+          <More>
+            <Slider label="Diffusion" value={s.du} min={0.3} max={1} step={0.01} onChange={(v) => update({ du: v })} hint="Lower makes finer, tighter features." />
+            <Slider label="V to U ratio" value={s.ratio} min={0.25} max={0.75} step={0.01} onChange={(v) => update({ ratio: v })} hint="Turing patterns need V to spread slower than U." />
+            <Slider label="Spread across plate" value={s.vary} min={0} max={1} step={0.01} onChange={(v) => update({ vary: v })} hint="Feed and kill drift across the plate, so regimes blend." disabled={s.preset === 'map'} />
+            {s.vary > 0 && s.preset !== 'map' ? <Slider label="Spread direction" value={s.varyAngle} min={0} max={360} step={1} onChange={(v) => update({ varyAngle: v })} format={(v) => `${Math.round(v)}°`} /> : null}
+          </More>
+        </Panel>
+        <Panel title="Mask" icon={<IconShape />} extra={s.mask.shape !== 'none' ? <Button size="sm" variant="text" onClick={() => update({ mask: { ...MASK_DEFAULTS, shape: s.mask.shape, text: s.mask.text } })} tip="Back to defaults">Reset</Button> : undefined}>
+          <Select<MaskShape>
+            label="Grow inside"
+            value={s.mask.shape}
+            onChange={(shape) => {
+              setMask({ shape });
+              if (shape === 'picture' && !picture) void choosePicture();
+              if (shape === 'drawn') setBrushMode('area');
+              setPlaying(true);
+            }}
+            options={[
+              { value: 'none', label: 'The whole plate' },
+              { value: 'circle', label: 'Circle' },
+              { value: 'ring', label: 'Ring' },
+              { value: 'square', label: 'Square' },
+              { value: 'hexagon', label: 'Hexagon' },
+              { value: 'triangle', label: 'Triangle' },
+              { value: 'star', label: 'Star' },
+              { value: 'heart', label: 'Heart' },
+              { value: 'text', label: 'Text' },
+              { value: 'picture', label: 'A picture' },
+              { value: 'drawn', label: 'An area you draw' },
+            ]}
+          />
+          {s.mask.shape === 'none' ? <span className="field-hint">Pick a shape and the pattern only grows inside it. You can also drop or paste a picture.</span> : null}
+          {s.mask.shape === 'text' ? (
+            <div className="field">
+              <div className="field-head"><span className="field-label">Words</span></div>
+              <input className="input" value={s.mask.text} maxLength={40} onChange={(e) => setMask({ text: e.target.value })} aria-label="Mask text" style={{ fontWeight: 700 }} />
+              <span className="field-hint">Type | to start a new line.</span>
+            </div>
+          ) : null}
+          {s.mask.shape === 'picture' ? (
+            <>
+              <Button block icon={<IconImage />} onClick={() => void choosePicture()}>{picture ? `Change picture (${picture.name})` : 'Choose a picture'}</Button>
+              <Slider label="Dark enough" value={s.mask.cut} min={0.05} max={0.95} step={0.01} onChange={(v) => setMask({ cut: v })} format={(v) => `${Math.round(v * 100)}%`} hint="Parts darker than this are inside. Drop or paste a picture any time." />
+            </>
+          ) : null}
+          {s.mask.shape === 'drawn' ? (
+            <>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <Button icon={<IconPencil />} active={brushMode === 'area'} onClick={() => setBrushMode((m) => (m === 'area' ? 'off' : 'area'))}>Draw area</Button>
+                <Button icon={<IconTrash />} onClick={() => eng.current?.clearDrawnMask()}>Clear</Button>
+              </div>
+              <span className="field-hint">Paint where the pattern may grow. Cut in the brush menu takes area away. Brush size is under Simulation. A drawn area stays on this device.</span>
+            </>
+          ) : null}
+          {s.mask.shape !== 'none' && s.mask.shape !== 'drawn' ? (
+            <>
+              <Slider label="Size" value={s.mask.size} min={0.1} max={1.5} step={0.01} onChange={(v) => setMask({ size: v })} format={(v) => `${Math.round(v * 100)}%`} />
+              {s.mask.shape === 'ring' ? <Slider label="Ring thickness" value={s.mask.band} min={0.05} max={0.9} step={0.01} onChange={(v) => setMask({ band: v })} format={(v) => `${Math.round(v * 100)}%`} /> : null}
+              <More>
+                <Slider label="Across" value={s.mask.x} min={-1} max={1} step={0.01} onChange={(v) => setMask({ x: v })} format={(v) => v.toFixed(2)} />
+                <Slider label="Up" value={s.mask.y} min={-1} max={1} step={0.01} onChange={(v) => setMask({ y: v })} format={(v) => v.toFixed(2)} />
+                {s.mask.shape !== 'circle' && s.mask.shape !== 'ring' ? <Slider label="Rotate" value={s.mask.rot} min={-180} max={180} step={1} onChange={(v) => setMask({ rot: v })} format={(v) => `${Math.round(v)}°`} /> : null}
+              </More>
+            </>
+          ) : null}
+          {s.mask.shape !== 'none' ? (
+            <>
+              <More>
+                <Slider label="Edge feather" value={s.mask.soft} min={0} max={1} step={0.01} onChange={(v) => setMask({ soft: v })} format={(v) => (v ? `${Math.round(v * 100)}%` : 'Hard')} hint="A soft edge lets the pattern thin out towards the border." />
+                <Slider label="Outline" value={s.mask.outline} min={0} max={1} step={0.05} onChange={(v) => setMask({ outline: v })} format={(v) => (v ? `${Math.round(v * 100)}%` : 'Off')} hint="An accent line along the edge of the shape." />
+                <Switch label="Grow outside instead" checked={s.mask.invert} onChange={(v) => setMask({ invert: v })} />
+              </More>
+            </>
+          ) : null}
         </Panel>
         <Panel title="Simulation" icon={<IconStep />}>
-          <Slider label="Speed" value={s.speed} min={1} max={40} step={1} onChange={(v) => update({ speed: v })} format={(v) => `${v}×`} hint="Solver steps per frame." />
+          <Slider noVary label="Speed" value={s.speed} min={1} max={40} step={1} onChange={(v) => update({ speed: v })} format={(v) => `${v}×`} hint="Solver steps per frame." />
           <div className="field">
             <div className="field-head"><span className="field-label">Resolution</span></div>
             <Segmented value={String(s.res)} onChange={(v) => update({ res: Number(v) })} label="Resolution" options={[{ value: '0.25', label: 'Coarse' }, { value: '0.5', label: 'Fine' }, { value: '1', label: 'Full' }]} />
@@ -241,15 +330,17 @@ export default function MorphogenApp() {
             onChange={(v) => { update({ seedKind: v }); setPlaying(true); }}
             options={[{ value: 'spots', label: 'Scattered spots' }, { value: 'centre', label: 'One centre square' }, { value: 'ring', label: 'Rings' }, { value: 'noise', label: 'Noise' }, { value: 'stripes', label: 'Stripes' }]}
           />
-          {s.seedKind === 'spots' || s.seedKind === 'noise' ? (
-            <>
-              <Slider label="Seed density" value={s.density} min={0.03} max={0.7} step={0.01} onChange={(v) => update({ density: v })} format={(v) => `${Math.round(v * 100)}%`} hint="How much of the plate starts reacting." />
-              <Slider label="Seed size" value={s.seedScale} min={3} max={40} step={1} onChange={(v) => update({ seedScale: v })} format={(v) => `${v} across`} hint="Fewer, bigger seeds or many small ones." />
-            </>
-          ) : null}
-          <Slider label="Feed drift" value={s.drift} min={0} max={0.4} step={0.01} onChange={(v) => update({ drift: v })} format={(v) => (v ? `±${Math.round(v * 100)}%` : 'Off')} hint="Swings the feed slowly so the pattern keeps changing." disabled={s.preset === 'map'} />
-          {s.drift > 0 && s.preset !== 'map' ? <Slider label="Drift rate" value={s.driftRate} min={0.1} max={5} step={0.1} onChange={(v) => update({ driftRate: v })} format={(v) => `${v.toFixed(1)}×`} /> : null}
-          <Slider label="Brush size" value={s.brush} min={2} max={80} step={1} onChange={(v) => update({ brush: v })} format={(v) => `${v}px`} />
+          <More>
+            {s.seedKind === 'spots' || s.seedKind === 'noise' ? (
+              <>
+                <Slider noVary label="Seed density" value={s.density} min={0.03} max={0.7} step={0.01} onChange={(v) => update({ density: v })} format={(v) => `${Math.round(v * 100)}%`} hint="How much of the plate starts reacting." />
+                <Slider noVary label="Seed size" value={s.seedScale} min={3} max={40} step={1} onChange={(v) => update({ seedScale: v })} format={(v) => `${v} across`} hint="Fewer, bigger seeds or many small ones." />
+              </>
+            ) : null}
+            <Slider label="Feed drift" value={s.drift} min={0} max={0.4} step={0.01} onChange={(v) => update({ drift: v })} format={(v) => (v ? `±${Math.round(v * 100)}%` : 'Off')} hint="Swings the feed slowly so the pattern keeps changing." disabled={s.preset === 'map'} />
+            {s.drift > 0 && s.preset !== 'map' ? <Slider label="Drift rate" value={s.driftRate} min={0.1} max={5} step={0.1} onChange={(v) => update({ driftRate: v })} format={(v) => `${v.toFixed(1)}×`} /> : null}
+          </More>
+          <Slider noVary label="Brush size" value={s.brush} min={2} max={80} step={1} onChange={(v) => update({ brush: v })} format={(v) => `${v}px`} />
         </Panel>
         <Panel title="Colour" icon={<IconPalette />}>
           <PaletteSwatches value={s.pal} onChange={(pal) => update({ pal })} />
@@ -266,8 +357,10 @@ export default function MorphogenApp() {
             </>
           ) : null}
           <Slider label="Edge level" value={s.level} min={0.08} max={0.4} step={0.005} onChange={(v) => update({ level: v })} hint="Where ink meets paper. Also the line the SVG traces." />
-          <Slider label="Accent" value={s.accent} min={0} max={1} step={0.05} onChange={(v) => update({ accent: v })} />
-          <Switch label="Invert" checked={s.invert} onChange={(v) => update({ invert: v })} />
+          <More>
+            <Slider label="Accent" value={s.accent} min={0} max={1} step={0.05} onChange={(v) => update({ accent: v })} />
+            <Switch label="Invert" checked={s.invert} onChange={(v) => update({ invert: v })} />
+          </More>
         </Panel>
       </>
     ),
@@ -290,7 +383,7 @@ export default function MorphogenApp() {
       onGallery={saveToGallery}
       onShare={shareLink}
       onExport={() => setExportOpen(true)}
-      stageExtra={err ? <div className="tshell-hint" style={{ whiteSpace: 'normal', top: '40%' }}>Morphogen needs WebGL2 with float textures. {err}</div> : brushMode !== 'off' ? <div className="tshell-hint">Drag on the plate to {brushMode === 'paint' ? 'seed V' : 'wipe it away'}. Works while paused.</div> : null}
+      stageExtra={err ? <div className="tshell-hint" style={{ whiteSpace: 'normal', top: '40%' }}>Morphogen needs WebGL2 with float textures. {err}</div> : brushMode !== 'off' ? <div className="tshell-hint">{brushMode === 'area' ? 'Paint the area the pattern may grow in.' : brushMode === 'cut' ? 'Drag to cut area away.' : `Drag on the plate to ${brushMode === 'paint' ? 'seed V' : 'wipe it away'}. Works while paused.`}</div> : null}
       status={{
         name: presetName,
         blurb: s.preset === 'map' ? preset?.blurb : `feed ${s.f.toFixed(4)} · kill ${s.k.toFixed(4)}`,
